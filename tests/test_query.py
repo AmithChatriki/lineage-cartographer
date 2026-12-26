@@ -146,9 +146,16 @@ def test_a_star_over_undeclared_columns_leaves_the_model_incomplete(trace):
     assert m.model.incomplete == "a table whose columns are not declared"
 
 
-def test_an_undeclared_table_owns_the_name_no_other_table_has(trace):
+def test_an_undeclared_table_is_the_likely_owner_of_a_name_no_table_lists(trace):
     m = trace(f"select city from {LOOSE} as l join {PEOPLE} as p on l.id = p.id")
     assert m["city"] == {"value loose.city"}
+    assert m.model.columns["city"].status is Status.PARTIAL
+
+
+def test_a_declared_column_list_is_not_taken_to_be_complete(trace):
+    m = trace(f"select *, nickname from {PEOPLE}")
+    assert m["nickname"] == {"value people.nickname"}
+    assert m.model.incomplete == "a table that may have more columns than it declares"
 
 
 def test_a_name_that_two_undeclared_tables_could_have_is_unresolved(trace):

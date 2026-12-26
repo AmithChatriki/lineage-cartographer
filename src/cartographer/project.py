@@ -8,7 +8,7 @@ from sqlglot.errors import SqlglotError
 
 from cartographer.edges import NOTHING, Trace, gap
 from cartographer.manifest import Manifest, Node
-from cartographer.query import INLINED_MODEL, UNDECLARED, QueryTracer, Table
+from cartographer.query import INLINED_MODEL, MAYBE_MORE, UNDECLARED, QueryTracer, Table
 from cartographer.uniqueness import FanOut, Uniqueness
 
 
@@ -40,7 +40,7 @@ def trace_project(manifest: Manifest) -> dict[str, TracedModel]:
     for node in manifest.nodes.values():
         if node.type != "model":
             columns = list(node.declared_columns)
-            publish(node, columns, None if columns else UNDECLARED, Uniqueness())
+            publish(node, columns, MAYBE_MORE if columns else UNDECLARED, Uniqueness())
     for node in manifest.models():
         model = trace_model(node, manifest.dialect, tables, inlined)
         traced[node.id] = model
