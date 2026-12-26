@@ -1,0 +1,121 @@
+"""Scores the traced lineage against the labels, one segment at a time.
+
+Usage: python eval/lineage.py LABELS [--held-out] [--misses]
+
+Only the dev items are scored unless --held-out is given, so that work on the
+tracer is not steered by the held-out ones. --misses prints what went wrong,
+and is refused for held-out items.
+"""
+
+import argparse
+import json
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from cartographer.edges import Kind, Status, Trace
+from cartographer.manifest import load
+from cartographer.project import TracedModel, trace_project
+
+ROOT = Path(__file__).parents[1]
+SAMPLE = ROOT / "eval" / "labels" / "tuva_sample.jsonl"
+SEGMENTS = ("rename", "expression", "case", "aggregate", "window", "union", "star", "row")
+# Upstream table, upstream column and kind. The line is checked apart from this.
+Link = tuple[str, str, str]
+
+
+@dataclass
+class Score:
+    """Links found, links labeled, and links that are both."""
+
+    right: int = 0
+    found: int = 0
+    labeled: int = 0
+
+    def add(self, found: set[Link], labeled: set[Link]) -> None:
+        self.right += len(found & labeled)
+        self.found += len(found)
+        self.labeled += len(labeled)
+
+
+@dataclass
+class Result:
+    by_segment: dict[str, dict[str, Score]] = field(
+        default_factory=lambda: defaultdict(lambda: defaultdict(Score)))
+    exact: Counter = field(default_factory=Counter)
+    items: Counter = field(default_factory=Counter)
+    silent: list[str] = field(default_factory=list)
+    gaps: Counter = field(default_factory=Counter)
+    misses: list[str] = field(default_factory=list)
+
+
+def read_jsonl(path: Path) -> list[dict]:
+    return [json.loads(line) for line in path.read_text().splitlines()]
+
+
+def traced(item: dict, models: dict[str, TracedModel]) -> Trace:
+    model = models[item["model"]]
+    if item["column"] is None:
+        return model.rows
+    return model.columns.get(item["column"], Trace(gaps=frozenset(["not in the traced output"])))
+
+
+def score(items: list[dict], labels: dict[str, list[dict]], models: dict[str, TracedModel]) -> Result:
+    result = Result()
+    for item in items:
+        trace = traced(item, models)
+        found = {(e.upstream, e.column, str(e.kind)) for e in trace.edges}
+        labeled = {(e["upstream"], e["column"], e["kind"]) for e in labels[item["id"]]}
+        for kind in Kind:
+            result.by_segment[item["segment"]][kind].add(
+                {link for link in found if link[2] == kind}, {link for link in labeled if link[2] == kind})
+        result.items[item["segment"]] += 1
+        result.exact[item["segment"]] += found == labeled
+        result.gaps.update(trace.gaps)
+        if labeled - found and trace.status is Status.RESOLVED:
+            result.silent.append(item["id"])
+        name = f"{item['id']} {item['model'].split('.')[-1]}.{item['column'] or '(rows)'}"
+        result.misses += [f"{name}: missing {link}" for link in sorted(labeled - found)]
+        result.misses += [f"{name}: extra {link}" for link in sorted(found - labeled)]
+    return result
+
+
+def percent(right: int, total: int) -> str:
+    return f"{100 * right / total:.0f}% ({right}/{total})" if total else "none"
+
+
+def table(result: Result) -> str:
+    lines = ["| Segment | Exact | Kind | Precision | Recall |", "|---|---|---|---|---|"]
+    for segment in SEGMENTS:
+        shown = {kind: s for kind, s in result.by_segment[segment].items() if s.found or s.labeled}
+        for position, (kind, s) in enumerate(shown.items()):
+            exact = f"{result.exact[segment]} of {result.items[segment]}" if position == 0 else ""
+            lines.append(f"| {segment if position == 0 else ''} | {exact} | {kind} "
+                         f"| {percent(s.right, s.found)} | {percent(s.right, s.labeled)} |")
+    return "\n".join(lines)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    parser.add_argument("labels", type=Path)
+    parser.add_argument("--held-out", action="store_true")
+    parser.add_argument("--misses", action="store_true")
+    args = parser.parse_args()
+    if args.held_out and args.misses:
+        parser.error("held-out misses are not shown, so that nobody tunes on them")
+
+    split = "held-out" if args.held_out else "dev"
+    items = [item for item in read_jsonl(SAMPLE) if item["split"] == split]
+    labels = {label["id"]: label["edges"] for label in read_jsonl(args.labels)}
+    result = score(items, labels, trace_project(load(ROOT / "projects" / "tuva" / "manifest.json.gz")))
+
+    columns = sum(item["column"] is not None for item in items)
+    print(table(result))
+    print(f"\nSilent misses: {len(result.silent)} of {len(items)} items ({columns} columns)")
+    print(f"Unresolved, by reason: {dict(result.gaps) or 'none'}")
+    if args.misses:
+        print("\n" + "\n".join(result.misses))
+
+
+if __name__ == "__main__":
+    main()
