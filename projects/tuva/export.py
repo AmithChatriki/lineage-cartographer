@@ -43,6 +43,15 @@ def main(manifest_path: str, database: str, out_dir: str) -> None:
             "select table_schema, table_name, ordinal_position, column_name, data_type"
             " from information_schema.columns order by 1, 2, 3"
         ).fetchall()
+        # An ephemeral model is pasted into the models that use it, so DuckDB has
+        # no table for it. Describing its SQL gives the same columns.
+        for node in manifest["nodes"].values():
+            if node["resource_type"] == "model" and node["config"]["materialized"] == "ephemeral":
+                described = connection.execute(f"describe {node['compiled_code']}").fetchall()
+                rows += [
+                    (node["schema"], node["alias"], position, name, kind)
+                    for position, (name, kind, *_) in enumerate(described, start=1)
+                ]
     with (out / "warehouse_columns.csv").open("w", newline="") as handle:
         writer = csv.writer(handle, lineterminator="\n")
         writer.writerow(["schema", "table", "position", "column", "type"])

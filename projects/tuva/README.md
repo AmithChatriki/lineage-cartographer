@@ -12,7 +12,7 @@ The dbt project the lineage is measured on. [Tuva Core](https://github.com/tuva-
 ## Files
 
 - `manifest.json.gz`: dbt's manifest after a full build on DuckDB, with every model's source and compiled SQL.
-- `warehouse_columns.csv`: the columns DuckDB created for each seed, table and view. The parser never reads it. It is there to check the parser's column lists against.
+- `warehouse_columns.csv`: the columns DuckDB reports for each seed and model. The parser never reads it. It is there to check the parser's column lists against.
 - `build.sh`, `export.py`, `skip_seed_rows.sql`: rebuild both from Tuva's public source.
 
 ## What was changed
