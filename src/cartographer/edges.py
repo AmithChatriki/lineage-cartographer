@@ -2,7 +2,7 @@
 
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
-from enum import StrEnum
+from enum import IntEnum, StrEnum
 
 
 class Kind(StrEnum):
@@ -11,12 +11,22 @@ class Kind(StrEnum):
     ROW = "row"
 
 
+class Form(IntEnum):
+    """What is left of the source value, from all of it to none."""
+
+    KEPT = 0
+    HASHED = 1
+    DERIVED = 2
+    COUNTED = 3
+
+
 @dataclass(frozen=True, order=True)
 class Edge:
     upstream: str
     column: str
     kind: Kind
     line: int
+    form: Form = Form.KEPT
 
 
 class Status(StrEnum):
@@ -41,6 +51,10 @@ class Trace:
     def as_kind(self, kind: Kind) -> "Trace":
         """The same origins, used only to steer a value or to choose rows."""
         return Trace(frozenset(replace(edge, kind=kind) for edge in self.edges), self.gaps)
+
+    def as_form(self, form: Form) -> "Trace":
+        """The same origins, with no more of the value left than this."""
+        return Trace(frozenset(replace(edge, form=max(edge.form, form)) for edge in self.edges), self.gaps)
 
 
 NOTHING = Trace()

@@ -31,6 +31,20 @@ def manifest(*nodes: dict, schema: str = "v12") -> dict:
     }
 
 
+def test(node: str, name: str, *columns: str, **extra) -> dict:
+    """A dbt test: `unique`, a combination of columns, or any other."""
+    arguments = {"combination_of_columns": list(columns)} if name == "unique_combination_of_columns" else {}
+    return {
+        "unique_id": f"test.shop.{name}_{node}_{'_'.join(columns)}", "name": name, "resource_type": "test",
+        "test_metadata": {"name": name, "kwargs": arguments}, "attached_node": node,
+        "column_name": columns[0] if len(columns) == 1 else None, **extra,
+    }
+
+
+# pytest would otherwise collect the helper itself.
+test.__test__ = False
+
+
 class Traced:
     """One model traced over `orders`, `people` and `loose`, a seed that declares no columns."""
 

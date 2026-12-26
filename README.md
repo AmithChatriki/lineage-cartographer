@@ -4,7 +4,7 @@ Reads a compiled dbt project and answers three questions about any column: where
 
 The first tracer works: it traces all 309 models of a public healthcare dbt project in about 1.3 seconds, from compiled SQL alone. There is no headline accuracy yet. It agrees with every drafted label on the 80 development items, but the same author wrote both, so the figure that counts waits for a second person's labels. The [results history](eval/results/history.md) says what has been measured and what that is worth.
 
-It cannot be used from the command line yet, and the risk flags, explanations and demo are still to come.
+Three risk rules run on top of it: personal data in a mart, a model without tests, and a join that may multiply rows. They have unit tests and no measured accuracy yet. It cannot be used from the command line yet, and the explanations and demo are still to come.
 
 - [Decision record](docs/decision-record.md): how columns are traced, and what was rejected
 - [Threat model](docs/threat-model.md): mostly about wrong answers that look complete

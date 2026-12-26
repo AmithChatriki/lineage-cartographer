@@ -4,12 +4,13 @@ The walk follows the query from the inside out: a named query or subquery is
 traced first, and its columns then stand in for the names that refer to it.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from sqlglot import exp
 from sqlglot.dialects.dialect import Dialect
 
-from cartographer.edges import NOTHING, Edge, Kind, Trace, gap, merge
+from cartographer.edges import NOTHING, Edge, Form, Kind, Trace, gap, merge
+from cartographer.uniqueness import FanOut, Name, SelectKeys, Uniqueness
 
 INLINED_MODEL = "__dbt__cte__"
 
@@ -18,6 +19,18 @@ UNKNOWN_TABLE = "a table that is not in the manifest"
 AMBIGUOUS = "a name that several tables could have"
 UNKNOWN_NAME = "a name that no table in the query has"
 DATA_DEPENDENT = "columns that depend on the data"
+
+# What a function leaves of the value it is given. Anything not listed keeps it,
+# so an unfamiliar function never hides personal data.
+FORMS = {
+    Form.HASHED: (exp.MD5, exp.MD5Digest, exp.SHA, exp.SHA2, exp.SHA1Digest, exp.SHA2Digest),
+    Form.COUNTED: (exp.Count, exp.ApproxDistinct, exp.CountIf),
+    Form.DERIVED: (
+        exp.Add, exp.Sub, exp.Mul, exp.Div, exp.IntDiv, exp.Mod, exp.Sum, exp.Avg, exp.Length,
+        exp.DateDiff, exp.TimestampDiff, exp.Extract, exp.Predicate, exp.Connector, exp.Not,
+    ),
+}
+HASH_NAMES = ("md5", "sha", "hash")
 
 
 @dataclass
@@ -29,6 +42,7 @@ class Table:
     node: str | None = None
     # Why there may be more columns than the ones listed.
     incomplete: str | None = None
+    unique: Uniqueness = field(default_factory=Uniqueness)
 
     def read(self, column: str, line: int) -> Trace:
         if self.node:
@@ -46,6 +60,7 @@ class Scope:
     outer: "Scope | None" = None
     tables: dict[str, Table] = field(default_factory=dict)
     aliases: dict[str, Trace] = field(default_factory=dict)
+    joins: dict[str, exp.Join] = field(default_factory=dict)
     windows: dict[str, exp.Window] = field(default_factory=dict)
     # Columns named in `using`, which stand for the same column on both sides.
     shared: set[str] = field(default_factory=set)
@@ -57,6 +72,7 @@ class QueryTracer:
         self.tables = tables
         self.inlined = inlined
         self.rows: list[Trace] = []
+        self.fan_outs: list[FanOut] = []
 
     def trace(self, tree: exp.Expression) -> tuple[Table, Trace]:
         """The model's output columns, and the columns that choose its rows."""
@@ -121,7 +137,8 @@ class QueryTracer:
             pairs = {name: (trace, gap(incomplete)) for name, trace in left.columns.items()}
         else:
             pairs = dict(zip(left.columns, zip(left.columns.values(), right.columns.values())))
-        return Table({name: merge(pair) for name, pair in pairs.items()}, incomplete=incomplete)
+        unique = Uniqueness({frozenset(pairs)} if node.args.get("distinct") else set())
+        return Table({name: merge(pair) for name, pair in pairs.items()}, incomplete=incomplete, unique=unique)
 
     def select(self, node: exp.Select, scope: Scope) -> Table:
         for item in [node.args.get("from_"), *node.args.get("joins", []), *node.args.get("laterals", [])]:
@@ -132,9 +149,13 @@ class QueryTracer:
         scope.windows = {self.name(window.this): window for window in node.args.get("windows") or []}
 
         result = Table()
+        sources: dict[str, Name | None] = {}
+        expressions: dict[str, exp.Expression] = {}
         for position, item in enumerate(node.selects, 1):
             if item.is_star:
-                self.expand_star(item, scope, result)
+                for name, source in self.expand_star(item, scope, result).items():
+                    sources[name] = source
+                    expressions[name] = exp.column(name)
                 continue
             if item.find(exp.Columns):
                 result.incomplete = DATA_DEPENDENT
@@ -144,12 +165,19 @@ class QueryTracer:
                 self.name(item.this) if isinstance(item, exp.Column) else item.output_name or f"_{position}"
             )
             result.columns[name] = trace
+            expressions[name] = item.unalias()
+            sources[name] = self.owner(item.unalias(), scope)
             scope.aliases.setdefault(name, trace)
 
         for clause in ("where", "having", "qualify"):
             self.choose_rows(node.args.get(clause), scope)
         if node.args.get("group"):
             self.group(node, list(result.columns.values()), scope)
+        tables = {key: table.unique for key, table in scope.tables.items()}
+        keys = SelectKeys(node, tables, scope.joins, lambda column: self.owner(column, scope))
+        result.unique = keys.output(sources, expressions)
+        if not keys.repeats_are_harmless():
+            self.fan_outs.extend(replace(f, node=scope.tables[f.joined].node) for f in keys.fan_outs)
         return result
 
     def group(self, node: exp.Select, outputs: list[Trace], scope: Scope) -> None:
@@ -178,6 +206,8 @@ class QueryTracer:
             self.name(body.this) if isinstance(body, exp.Table) else f"_{len(scope.tables)}"
         )
         scope.tables[key] = table
+        if isinstance(item, exp.Join):
+            scope.joins[key] = item
 
     def table(self, body: exp.Expression, scope: Scope) -> Table:
         if body.args.get("pivots"):
@@ -200,7 +230,9 @@ class QueryTracer:
             return self.tables.get(key) or Table(incomplete=UNKNOWN_TABLE)
         return Table(incomplete=f"a {body.key} in the from clause")
 
-    def expand_star(self, item: exp.Expression, scope: Scope, result: Table) -> None:
+    def expand_star(self, item: exp.Expression, scope: Scope, result: Table) -> dict[str, Name | None]:
+        """Adds the star's columns to the result, and says which column each one copies."""
+        copies: dict[str, Name | None] = {}
         star = item if isinstance(item, exp.Star) else item.this
         line = star.meta["line"]
         only = self.name(item.args["table"]) if isinstance(item, exp.Column) else None
@@ -216,8 +248,11 @@ class QueryTracer:
                 if name in excluded or name in result.columns:
                     continue
                 trace = self.value(replaced[name], scope) if name in replaced else table.read(name, line)
-                result.columns[renamed.get(name, name)] = trace
+                output = renamed.get(name, name)
+                result.columns[output] = trace
+                copies[output] = None if name in replaced else (key, name)
             result.incomplete = result.incomplete or table.incomplete
+        return copies
 
     # Expressions
 
@@ -245,10 +280,20 @@ class QueryTracer:
             return merge(self.value(ordered.this, scope) for ordered in node.expression.expressions)
         steering = [part for part in self.steering(node, scope) if part is not None]
         ids = {id(part) for part in steering}
+        values = merge(self.value(part, scope) for part in node.iter_expressions() if id(part) not in ids)
         return merge([
+            values.as_form(self.form(node)),
             *(self.value(part, scope).as_kind(Kind.CONDITION) for part in steering),
-            *(self.value(part, scope) for part in node.iter_expressions() if id(part) not in ids),
         ])
+
+    @staticmethod
+    def form(node: exp.Expression) -> Form:
+        for form, types in FORMS.items():
+            if isinstance(node, types):
+                return form
+        if isinstance(node, exp.Anonymous) and any(part in node.name.lower() for part in HASH_NAMES):
+            return Form.HASHED
+        return Form.KEPT
 
     def steering(self, node: exp.Expression, scope: Scope) -> list[exp.Expression | None]:
         """The parts of an expression that decide its value without being it."""
@@ -274,6 +319,18 @@ class QueryTracer:
             owner = owner.outer
         # No table has the first name, so anything after it is a field of a struct.
         return self.unqualified(*parts[0], scope)
+
+    def owner(self, node: exp.Expression, scope: Scope) -> Name | None:
+        """The table in this `select` that a plain column belongs to."""
+        if not isinstance(node, exp.Column) or isinstance(node.this, exp.Star):
+            return None
+        name = self.name(node.this)
+        if node.args.get("table"):
+            key = self.name(node.args["table"])
+            return (key, name) if key in scope.tables else None
+        having = [key for key, table in scope.tables.items() if name in table.columns] \
+            or [key for key, table in scope.tables.items() if table.incomplete]
+        return (having[0], name) if len(having) == 1 or name in scope.shared else None
 
     def unqualified(self, name: str, line: int, scope: Scope) -> Trace:
         having = [table for table in scope.tables.values() if name in table.columns]
