@@ -1,0 +1,18 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+
+# Tooling caches
+.pytest_cache/
+
+# The Anthropic key, used locally only.
+.env
+
+# Where projects/tuva/build.sh clones and builds.
+/build/
+
+# Editor and OS
+.vscode/
+.DS_Store
