@@ -1,4 +1,4 @@
-"""The command line: trace a column, see what depends on it, or list the risk flags."""
+"""The command line: trace a column, see what depends on it, list the risk flags, or have Claude explain."""
 
 import argparse
 import sys
@@ -6,12 +6,16 @@ from collections import defaultdict
 from collections.abc import Iterable
 from pathlib import Path
 
+from cartographer.budget import Budget, LimitReached
 from cartographer.edges import Edge, Kind
+from cartographer.explain import MODEL, NoAnswer, connect, explain
 from cartographer.flags import Flag, Rule, find_flags
+from cartographer.grounding import problems
 from cartographer.manifest import Manifest, ManifestError, Node, load
 from cartographer.project import TracedModel, trace_project
 from cartographer.walk import Walk, impact, origins
 
+SPENDING_LOG = Path(".cartographer-spend.jsonl")
 KINDS = {
     Kind.VALUE: "the value comes from",
     Kind.CONDITION: "decided by",
@@ -116,6 +120,19 @@ def show_flags(flags: list[Flag], manifest: Manifest) -> list[str]:
     return lines[:-1]
 
 
+def show_explanation(node: Node, column: str | None, manifest: Manifest, traced: dict[str, TracedModel]) -> list[str]:
+    if node.id not in traced or node.sql is None:
+        raise UsageError(f"{node.name} has no compiled SQL to explain.")
+    model = traced[node.id]
+    answer = explain(connect(), Budget(SPENDING_LOG), node, column, manifest, model)
+    lines = [f"{node.name}{f'.{column}' if column else ''}, explained by {MODEL}"]
+    for claim in answer.claims:
+        cited = f"(line{'s' if len(claim.lines) > 1 else ''} {', '.join(map(str, claim.lines))})" if claim.lines else ""
+        lines.append(f"\n- {claim.text}  {cited}".rstrip())
+        lines += [f"  Check this: it {problem}." for problem in problems(claim, node, column, manifest, model)]
+    return [*lines, f"\nCost: ${answer.cost:.4f}"]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="cartographer", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -128,6 +145,10 @@ def main() -> int:
     command.add_argument("manifest", type=Path, help="target/manifest.json, written by dbt compile")
     command.add_argument("--mart", action="append", default=[], metavar="GLOB",
                          help="paths of the models people read directly, such as 'models/marts/*'")
+    command = commands.add_parser("explain", help="what a model or column holds, in words, by Claude (costs money)")
+    command.add_argument("manifest", type=Path, help="target/manifest.json, written by dbt compile")
+    command.add_argument("table", help="a model, by name")
+    command.add_argument("column", nargs="?")
     args = parser.parse_args()
 
     try:
@@ -137,9 +158,10 @@ def main() -> int:
             lines = show_flags(find_flags(manifest, traced, tuple(args.mart)), manifest)
         else:
             node = find_table(manifest, args.table)
-            show = show_trace if args.command == "trace" else show_impact
-            lines = show(node, find_column(node, args.column, traced), manifest, traced)
-    except (OSError, ManifestError, UsageError) as error:
+            column = find_column(node, args.column, traced) if args.column else None
+            show = {"trace": show_trace, "impact": show_impact, "explain": show_explanation}[args.command]
+            lines = show(node, column, manifest, traced)
+    except (OSError, ManifestError, UsageError, NoAnswer, LimitReached) as error:
         print(error, file=sys.stderr)
         return 1
     print("\n".join(lines))

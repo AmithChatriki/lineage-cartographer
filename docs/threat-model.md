@@ -32,7 +32,7 @@ The main threat is a wrong answer that looks complete: someone drops a column be
 | T2 | The parser accepts SQL it does not understand. sqlglot passes `columns('a\|b')` through with no error and no columns traced | A list of constructs that always mark the column unresolved, with a test for each | A new dialect feature, until the list learns it |
 | T3 | A personal data column has an unhelpful name | Project tags override names, and the output says detection is by tag and name | Untagged, oddly named columns |
 | T4 | A comment or description in the SQL gives Claude instructions | Claude has no tools and cannot change the graph. Its text is shown as plain text, and a claim that names an upstream column the graph lacks is rejected | A misleading but harmless sentence |
-| T5 | Claude states something the cited lines do not support | Checked for every recorded explanation, by rule and by a separate judging call whose agreement with hand labels is measured | Errors within the published rate |
+| T5 | Claude states something the cited lines do not support | Checked for every recorded explanation, by rule and by a separate judging call whose agreement with a second Claude reader is measured | Errors within the published rate, and errors that both readers would miss |
 | T6 | The demo leaks a visitor's manifest | The page's content policy allows requests only to its own site, and the parser files are served from there too | A visitor's own browser extensions |
 | T7 | A crafted manifest runs script in the page | Names and SQL are inserted as text, never as HTML. File size is capped | None known |
 | T8 | A very large or hostile SQL file hangs the parser | A time limit per model. One that exceeds it is marked unresolved with that reason | Slow, not wrong |

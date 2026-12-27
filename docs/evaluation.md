@@ -58,9 +58,9 @@ The labels of the join cases are checked by running them. `eval/fan_out_rows.py`
 Twenty dev and 20 held-out models or columns. Each held-out one is run three times. Claude Haiku 5.5 writes them, and total model spend stops at $1.
 
 1. **Checks by rule.** Every sentence that makes a claim cites at least one line. Every column or table it names appears in the cited lines or in the resolved edges. No upstream column is named that the graph lacks.
-2. **Support.** Haiku 5.5 judges each claim in a separate call that sees only the claim and its cited lines. Sixty claims are also labeled by hand, and the judge's scores count only if it agrees on at least 54. If it does not, only the hand labels are reported.
+2. **Support.** Haiku 5.5 judges each claim in a separate call that sees only the claim and its cited lines. A separate Claude agent, a larger model that is not shown the verdicts, also reads 60 of the claims, broken ones among them, and the judge's scores count only if the two agree on at least 54. If they do not, only the agent's readings are reported. No person reads them, and the README says so.
 3. **Can the checks fail?** Thirty claims are broken on purpose. The checks have to catch at least 27.
-4. **Coverage.** Each item has two or three facts that a useful explanation must include.
+4. **Coverage.** Each item has two or three facts that a useful explanation must include, written down with their lines before the first run. A fact counts as present when a supported claim cites one of its lines.
 
 | Metric | Pass mark on held-out |
 |---|---|

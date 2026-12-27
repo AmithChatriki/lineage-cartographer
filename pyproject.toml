@@ -12,9 +12,11 @@ dependencies = [
 cartographer = "cartographer.cli:main"
 
 [project.optional-dependencies]
+explain = ["anthropic>=2.25,<3"]
 dev = [
     "pytest>=8.0",
     "pyflakes>=3.2",
+    "lineage-cartographer[explain]",
     # Runs the join cases on made-up rows. The tool itself needs no database.
     "duckdb>=1.4",
 ]
@@ -28,3 +30,5 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# The scoring of explanations is a script, and is tested like the rest.
+pythonpath = ["eval"]

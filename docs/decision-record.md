@@ -45,5 +45,5 @@ Column lineage itself is no longer rare. dbt v2 can produce it locally, and dbt-
 - The tool is only as good as the compiled SQL. An incremental model is read in whichever branch was compiled, and a table name written by hand instead of with `ref` matches only if it equals a known relation.
 - Lineage stops at the edge of dbt. A dashboard appears only if the project declares it as an exposure, and then only at table level.
 - Detecting personal data by name misses a column called `field_7`. The project's own tags always win.
-- Claude Haiku 5.5 judges explanations that Haiku 5.5 wrote. Its scores count only if they agree with hand labels on at least 54 of 60 claims.
+- Claude Haiku 5.5 judges explanations that Haiku 5.5 wrote. Its scores count only if they agree with a separate Claude agent's reading on at least 54 of 60 claims. That is still one maker's models checking each other, and no person reads the claims.
 - Loading the parser in the browser costs about 7 MB, so the page loads it only when asked.
