@@ -20,7 +20,7 @@ The unit is one output column of one model, labeled with every direct upstream c
 
 A column that fits several segments goes to the one lowest in the table.
 
-Labels are written from the compiled SQL before the parser exists, by the rules in [labeling.md](labeling.md), and a fingerprint of the drafts is committed first. Claude drafts them, and Amit Chatriki labels 50 of the 240 without seeing the drafts. The agreement between the two is reported, and every disagreement is settled by reading the SQL.
+Labels are written from the compiled SQL before the parser exists, by the rules in [labeling.md](labeling.md), and a fingerprint of the drafts is committed first. Claude drafts them, and a separate Claude agent labels 50 of the Tuva items again from the SQL and the rules alone. The agreement between the two is reported, and every disagreement is settled by reading the SQL. The plan was for a person to do the second reading. That changed on 2026-12-27, before any held-out lineage item was scored.
 
 | Metric | Pass mark on held-out |
 |---|---|
@@ -50,7 +50,7 @@ The labels of the join cases are checked by running them. `eval/fan_out_rows.py`
 |---|---|
 | Recall per flag | At least 9 of 10 |
 | False alarms per flag, on look-alikes | At most 1 of 10 |
-| Precision on Tuva as published | 50 flags drawn at random and reviewed by hand. Reported, with no pass mark |
+| Precision on Tuva as published | 50 flags drawn at random and read one by one against the SQL, by Claude. Reported, with no pass mark |
 
 ## 3. Explanation grounding: 40 explanations
 

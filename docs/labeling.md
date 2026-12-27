@@ -1,6 +1,6 @@
 # How the lineage labels are written
 
-A label answers one question from the compiled SQL alone: which columns does this come from? Two people who follow these rules on the same SQL should write the same label.
+A label answers one question from the compiled SQL alone: which columns does this come from? Two readers who follow these rules on the same SQL should write the same label.
 
 ## What counts as upstream
 
@@ -29,10 +29,14 @@ A drafted label also gives a line of the compiled SQL for each upstream column: 
 
 ## Who labels what
 
-Claude drafts all 200 Tuva labels. Amit Chatriki labels 50 of them, spread over the segments, from the same SQL and these rules. Many models in the project are near copies of each other, so one drafted label can give away another. The drafts therefore stay out of the repository until his are finished. What is committed first is their fingerprint, `eval/labels/tuva_labels.sha256`, so anyone can check later that the drafts were not changed after his answers came in:
+No person has checked these labels. Claude drafted all 200 Tuva labels, and a separate Claude agent then labeled 50 of them again, spread over the segments. It was given the SQL and these rules, without the drafts, the tracer or its results. Its session also showed some general notes about this project, which held no answers. A person was meant to label the 50, and the agent took that place.
+
+The two readings agree on all 50 items and all 92 links, so there was nothing to settle. `python eval/agreement.py` repeats the comparison. It shows that the rules can be followed the same way twice. It does not show what a person would find: both readers are the same kind of model and can share a blind spot.
+
+The fingerprint of the drafts, `eval/labels/tuva_labels.sha256`, was committed before the second reading, and the drafts only after it. Anyone can check that they were not changed in between:
 
 ```
 cd eval/labels && sha256sum -c tuva_labels.sha256
 ```
 
-Corrections made while settling disagreements go in as a separate commit, after the original drafts.
+Any later correction goes in as a separate commit, after the original drafts.

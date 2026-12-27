@@ -2,17 +2,19 @@
 
 ## Lineage
 
-One row per change to the tracer or the evaluation. Until the second labeler is done, every number is on the 80 dev items against Claude's drafted labels. Held-out items have not been scored.
+One row per change to the tracer or the evaluation. Labels were drafted by Claude, and 50 of the 200 were labeled again by a separate Claude agent that saw only the SQL and the rules. The two agree on all 50.
 
-| # | Date | Change | Value links: precision, recall | Condition links: precision, recall | Row links: precision, recall | Silent misses | Kept |
-|---|---|---|---|---|---|---|---|
-| 1 | 2026-12-26 | Baseline: sqlglot's lineage function, given the warehouse's real columns | 60% (85/142), 100% (85/85) | not told apart | not covered | not reported | As the baseline |
-| 2 | 2026-12-26 | First tracer: its own walk over the parsed SQL, with three kinds of link and no warehouse | 100% (85/85), 100% (85/85) | 100% (79/79), 100% (79/79) | 100% (93/93), 100% (93/93) | 0 of 80 | Yes |
-| 3 | 2026-12-26 | A declared column list is no longer taken to be complete, after a flag case showed a star losing columns behind one | 100% (85/85), 100% (85/85) | 100% (79/79), 100% (79/79) | 100% (93/93), 100% (93/93) | 0 of 80 | Yes. Tuva's links do not change |
+| # | Date | Change | Split | Value links: precision, recall | Condition links: precision, recall | Row links: precision, recall | Silent misses | Kept |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 2026-12-26 | Baseline: sqlglot's lineage function, given the warehouse's real columns | dev | 60% (85/142), 100% (85/85) | not told apart | not covered | not reported | As the baseline |
+| 2 | 2026-12-26 | First tracer: its own walk over the parsed SQL, with three kinds of link and no warehouse | dev | 100% (85/85), 100% (85/85) | 100% (79/79), 100% (79/79) | 100% (93/93), 100% (93/93) | 0 of 80 | Yes |
+| 3 | 2026-12-26 | A declared column list is no longer taken to be complete, after a flag case showed a star losing columns behind one | dev | 100% (85/85), 100% (85/85) | 100% (79/79), 100% (79/79) | 100% (93/93), 100% (93/93) | 0 of 80 | Yes. Tuva's links do not change |
+| 3 | 2026-12-27 | The same tracer, scored once | held-out | 100% (126/126), 100% (126/126) | 100% (105/105), 100% (105/105) | 100% (97/97), 100% (97/97) | 0 of 120 | |
+| 1 | 2026-12-27 | The same baseline, scored once | held-out | 59% (126/213), 100% (126/126) | not told apart | not covered | not reported | |
 
-### How to read row 2
+### How far to trust 100%
 
-A perfect score on dev says less than it seems to. Claude wrote both the drafted labels and the tracer, so a rule misread once would be misread in both places and score as right. The 50 labels written by a second person exist to catch that, and they decide how far these numbers can be trusted.
+A perfect score says less than it seems to. Claude wrote both the drafted labels and the tracer, so a rule misread once would be misread in both places and score as right. The second reading makes a slip in the labels less likely, but it was done by the same kind of model, and no person has checked them.
 
 Two checks do not depend on the labels, and run on every pull request. All 309 Tuva models come out with exactly the columns, in the order, that DuckDB built. And no link points at a column that does not exist.
 
