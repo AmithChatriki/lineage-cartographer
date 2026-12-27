@@ -57,16 +57,34 @@ The labels of the join cases are checked by running them. `eval/fan_out_rows.py`
 
 Twenty dev and 20 held-out models or columns. Each held-out one is run three times. Claude Haiku 5.5 writes them, and total model spend stops at $1.
 
-1. **Checks by rule.** Every sentence that makes a claim cites at least one line. Every column or table it names appears in the cited lines or in the resolved edges. No upstream column is named that the graph lacks.
-2. **Support.** Haiku 5.5 judges each claim in a separate call that sees only the claim and its cited lines. A separate Claude agent, a larger model that is not shown the verdicts, also reads 60 of the claims, broken ones among them, and the judge's scores count only if the two agree on at least 54. If they do not, only the agent's readings are reported. No person reads them, and the README says so.
-3. **Can the checks fail?** Thirty claims are broken on purpose. The checks have to catch at least 27.
-4. **Coverage.** Each item has two or three facts that a useful explanation must include, written down with their lines before the first run. A fact counts as present when a supported claim cites one of its lines.
+A claim is shown to the user only if it passes both of these checks:
+
+1. **By rule.** It cites at least one line that exists. Every column or table it names appears in its lines or in the resolved edges. No upstream column is named that the graph lacks.
+2. **By a judge.** Haiku 5.5, in a separate call that sees only the claim and its lines, says the lines support it.
+
+The lines are the ones Claude cites, plus the ones that say which table a short name stands for and any gap of up to three lines. Those are looked up from the parsed query.
+
+What is measured on the held-out items:
+
+- **Shown claims.** A separate Claude agent, a larger model, reads 60 shown claims with their lines. Another 30, dropped or broken, are mixed in, and it is not told which are which. No person reads them, and the README says so.
+- **The judge.** How often it agrees with that agent over the 90.
+- **Can the checks fail?** Thirty claims are broken on purpose.
+- **Coverage.** Each item has two or three facts that a useful explanation must include, written down with their lines before the first run. A fact counts as present when a shown claim cites one of its lines.
+
+The first mark covers only what is shown, and leaving claims out is part of how it is met. So the share of claims left out, and how many explanations lose one or more, are reported next to it wherever it appears.
 
 | Metric | Pass mark on held-out |
 |---|---|
-| Claims supported by their cited lines | At least 95% |
-| Claims naming an upstream column the graph lacks | 0 |
-| Required facts present | At least 80% |
+| Shown claims that the agent supports | At least 95% (57 of 60) |
+| Shown claims naming an upstream column the graph lacks | 0 |
+| Required facts present in what is shown | At least 80% |
+| Broken claims caught | At least 27 of 30 |
+| Agreement of the judge and the agent | At least 90% (81 of 90) |
+| Claims left out, and explanations that lose one or more | Reported, no mark |
+
+The held-out run is made once, right after a development run with the same instructions in which at least 85% of claims are shown, 80% of facts are present and 27 broken claims are caught.
+
+This section changed on 2026-12-27, after three development runs and before any held-out one. At first every claim was shown, and the judge's own count of supported claims was the score. The development runs showed that the judge turned down many claims that a second reader accepts, and that Haiku writes about one unsupported claim in seven. So claims are now dropped when a check fails, and the score comes from the reader, because a judge cannot grade its own filter. The marks for support, invented columns, coverage and broken claims are the ones set at the start.
 
 ## Speed and cost
 

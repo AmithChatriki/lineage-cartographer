@@ -7,10 +7,10 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from cartographer.budget import Budget, LimitReached
+from cartographer.check import check
 from cartographer.edges import Edge, Kind
 from cartographer.explain import MODEL, NoAnswer, connect, explain
 from cartographer.flags import Flag, Rule, find_flags
-from cartographer.grounding import problems
 from cartographer.manifest import Manifest, ManifestError, Node, load
 from cartographer.project import TracedModel, trace_project
 from cartographer.walk import Walk, impact, origins
@@ -124,13 +124,15 @@ def show_explanation(node: Node, column: str | None, manifest: Manifest, traced:
     if node.id not in traced or node.sql is None:
         raise UsageError(f"{node.name} has no compiled SQL to explain.")
     model = traced[node.id]
-    answer = explain(connect(), Budget(SPENDING_LOG), node, column, manifest, model)
+    client, budget = connect(), Budget(SPENDING_LOG)
+    answer = explain(client, budget, node, column, manifest, model)
+    checked = check(client, budget, answer.claims, node, column, manifest, model)
     lines = [f"{node.name}{f'.{column}' if column else ''}, explained by {MODEL}"]
-    for claim in answer.claims:
-        cited = f"(line{'s' if len(claim.lines) > 1 else ''} {', '.join(map(str, claim.lines))})" if claim.lines else ""
-        lines.append(f"\n- {claim.text}  {cited}".rstrip())
-        lines += [f"  Check this: it {problem}." for problem in problems(claim, node, column, manifest, model)]
-    return [*lines, f"\nCost: ${answer.cost:.4f}"]
+    for claim in (found.claim for found in checked if found.holds):
+        lines.append(f"\n- {claim.text}  (line{'s' if len(claim.lines) > 1 else ''} {', '.join(map(str, claim.lines))})")
+    if left_out := sum(not found.holds for found in checked):
+        lines.append(f"\nLeft out, because the SQL lines they cite do not show them: {left_out} of {len(checked)}")
+    return [*lines, f"\nCost: ${answer.cost + sum(found.cost for found in checked):.4f}"]
 
 
 def main() -> int:

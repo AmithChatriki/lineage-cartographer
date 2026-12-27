@@ -1,0 +1,90 @@
+{"id": "C01", "supported": false, "why": "Lines define losing_team; favored_team is not shown."}
+{"id": "C02", "supported": true}
+{"id": "C03", "supported": true}
+{"id": "C04", "supported": false, "why": "The fixed timestamp is tuva_last_run, not person_id."}
+{"id": "C05", "supported": true}
+{"id": "C06", "supported": false, "why": "Filtering on series_result = 4 is shown, but nothing shown defines series_result as a win count, so 'fourth-win game' is not shown."}
+{"id": "C07", "supported": false, "why": "final_rating and the coalesce/join that choose elo_rating are not shown."}
+{"id": "C08", "supported": true}
+{"id": "C09", "supported": true}
+{"id": "C10", "supported": true}
+{"id": "C11", "supported": false, "why": "The CASE defines tuva_attributed_provider, not person_id."}
+{"id": "C12", "supported": false, "why": "The CASE defines winning_team, not seed."}
+{"id": "C13", "supported": false, "why": "The definition of seed is not shown, so season_rank being part of it is not shown."}
+{"id": "C14", "supported": true}
+{"id": "C15", "supported": true}
+{"id": "C16", "supported": false, "why": "Lines 4-7 are left out, so 'six selected columns' is not shown."}
+{"id": "C17", "supported": true}
+{"id": "C18", "supported": false, "why": "The renames are shown, but how seed is built is not."}
+{"id": "C19", "supported": false, "why": "The CASE defines elo_rating, not division."}
+{"id": "C20", "supported": true}
+{"id": "C21", "supported": true}
+{"id": "C22", "supported": true}
+{"id": "C23", "supported": true}
+{"id": "C24", "supported": true}
+{"id": "C25", "supported": false, "why": "The null check that orders rows last is on atc_3_code, not atc_2_name."}
+{"id": "C26", "supported": true}
+{"id": "C27", "supported": true}
+{"id": "C28", "supported": true}
+{"id": "C29", "supported": true}
+{"id": "C30", "supported": true}
+{"id": "C31", "supported": false, "why": "claim_id is from that table, but the FROM table is service_category__stg_medical_claim, inner joined to it; it is not the table the rows come from."}
+{"id": "C32", "supported": true}
+{"id": "C33", "supported": true}
+{"id": "C34", "supported": true}
+{"id": "C35", "supported": false, "why": "latest_ratings is not shown."}
+{"id": "C36", "supported": true}
+{"id": "C37", "supported": true}
+{"id": "C38", "supported": true}
+{"id": "C39", "supported": true}
+{"id": "C40", "supported": true}
+{"id": "C41", "supported": true}
+{"id": "C42", "supported": true}
+{"id": "C43", "supported": false, "why": "The ranking's partition by drug_id is not shown."}
+{"id": "C44", "supported": false, "why": "home_team_elo_rating and its sources are not shown."}
+{"id": "C45", "supported": true}
+{"id": "C46", "supported": true}
+{"id": "C47", "supported": true}
+{"id": "C48", "supported": true}
+{"id": "C49", "supported": true}
+{"id": "C50", "supported": true}
+{"id": "C51", "supported": false, "why": "The reg_season filter is shown, but no home team Elo rating column is."}
+{"id": "C52", "supported": true}
+{"id": "C53", "supported": true}
+{"id": "C54", "supported": false, "why": "data_source and service_category__stg_inpatient_institutional are not shown."}
+{"id": "C55", "supported": true}
+{"id": "C56", "supported": true}
+{"id": "C57", "supported": false, "why": "patient_row_num is not shown."}
+{"id": "C58", "supported": true}
+{"id": "C59", "supported": false, "why": "The select list and any distinct are not shown."}
+{"id": "C60", "supported": true}
+{"id": "C61", "supported": false, "why": "The home_rating step is not shown."}
+{"id": "C62", "supported": true}
+{"id": "C63", "supported": true}
+{"id": "C64", "supported": true}
+{"id": "C65", "supported": true}
+{"id": "C66", "supported": true}
+{"id": "C67", "supported": true}
+{"id": "C68", "supported": true}
+{"id": "C69", "supported": true}
+{"id": "C70", "supported": true}
+{"id": "C71", "supported": true}
+{"id": "C72", "supported": true}
+{"id": "C73", "supported": true}
+{"id": "C74", "supported": true}
+{"id": "C75", "supported": true}
+{"id": "C76", "supported": false, "why": "game_id, series_id and nfl_schedules are not shown."}
+{"id": "C77", "supported": true}
+{"id": "C78", "supported": false, "why": "series_result is not shown."}
+{"id": "C79", "supported": true}
+{"id": "C80", "supported": false, "why": "Only 'group by all' is shown; the selected columns are not."}
+{"id": "C81", "supported": true}
+{"id": "C82", "supported": false, "why": "The rename of conference to conf is shown, but the definition of seed is not."}
+{"id": "C83", "supported": true}
+{"id": "C84", "supported": false, "why": "The CASE defines winning_team, not series_id."}
+{"id": "C85", "supported": true}
+{"id": "C86", "supported": true}
+{"id": "C87", "supported": false, "why": "claim_id and claim_line_number are not shown."}
+{"id": "C88", "supported": true}
+{"id": "C89", "supported": true}
+{"id": "C90", "supported": true}

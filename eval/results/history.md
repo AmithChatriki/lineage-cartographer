@@ -63,3 +63,41 @@ The rules raise 568 flags on Tuva when nobody says which models are marts: 344 j
 - **49 of 50 say something true.** The wrong one was a join to a list made by `select distinct`, whose extra column is always 1. A constant no longer hides the key, and the joins go from 344 to 343.
 - **True is not the same as useful.** Of the 32 joins in the draw, 19 are to 12 reference tables, such as a list of diagnosis codes, that have no uniqueness test. The codes are very likely unique. The fix is one test on each table, so the command line now shows such flags once, by cause: 343 joins come from 164 causes.
 - **Four of the joins match on a range of dates**, and each of those models then numbers the matches so that a later step can keep one. The rule cannot see that.
+
+## Explanations
+
+Claude Haiku 5.5 writes them. Twenty development items, explained twice from row 2 on, and 20 held-out items explained three times. The pass marks are on the held-out row: at least 95% of the shown claims supported by the separate agent, 80% of the required facts present in what is shown, and 27 of 30 broken claims caught.
+
+| # | Date | Change | Split | Judge supports | Shown | Separate agent supports | Facts present | Broken caught | Kept |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 2026-12-27 | Baseline: the API's citations, one sentence a line | dev | 61 of 92 (66%) | all | not read | 42 of 55 (76%) | 29 of 30 | As the baseline |
+| 2 | 2026-12-27 | Instructions that say what a checker will see | dev | 94 of 146 (64%) | all | not read | 64 of 101 (63%) | not run | No |
+| 3 | 2026-12-27 | Row 2, with facts and line numbers returned as data | dev | 100 of 136 (74%) | all | 121 of 136 (89%), with the lines of row 5 | 77 of 110 (70%) | not run | Yes |
+| 4 | 2026-12-27 | Row 3, with more thinking | dev | 100 of 147 (68%) | all | not read | 79 of 110 (72%) | not run | No |
+| 5 | 2026-12-27 | Row 3, with the lines that name tables looked up, a clearer judge, and a fact asked for each filter | dev | 129 of 160 (81%) | all | 137 of 160 (86%) | 98 of 110 (89%) | 30 of 30 | Yes |
+| 6 | 2026-12-27 | Claims that fail a check left out, short gaps between lines filled, a judge that thinks longer | dev | 145 of 160 (91%) | 145 of 160 (91%) | 139 of 145 shown (96%) | 106 of 110 (96%) | 28 of 30 | Yes |
+| 7 | 2026-12-27 | Two instructions, on cast values and on values that pass through several steps | dev | 144 of 160 (90%) | 143 of 160 (89%) | not read | 100 of 110 (91%) | 30 of 30 | Yes |
+| 7 | 2026-12-27 | The same, scored once | held-out | 218 of 243 (90%) | 218 of 243 (90%) | **59 of 60 shown (98%)** | 136 of 156 (87%) | 29 of 30 | |
+
+All marks are met. In no run did a claim name an upstream column that the graph lacks. An explanation costs $0.0016, checks included, and 95% took at most 14.2 seconds. All runs together cost $0.59.
+
+### What the 98% leaves out
+
+It covers what is shown. The checks left out 25 of the 243 held-out claims (10%), and 21 of the 60 explanations lost at least one. Some of those were right: of the claims left out that the agent read, it supports 5 of 14. So the filter costs some useful sentences, and 13% of the required facts are missing from what is left.
+
+The 60 claims come from 20 items explained three times, so some say nearly the same thing. With one error in 60, the true rate could be as low as about 91%.
+
+### The judge was the first thing to fix
+
+Rows 1 to 4 make the explanations look worse than they are. On 60 claims with exactly the same lines, a separate agent agreed with the judge on 47, under the mark of 54, and in 10 of the 13 cases the judge was the stricter one. It turned claims down because a line that was left out could have held something else.
+
+| Judge | Agrees with the agent |
+|---|---|
+| First wording | 47 of 60 (78%) |
+| Told what counts, and given the lines that name tables | 119 of 136 (88%) |
+| Also thinks longer, and knows which table the query builds | 268 of 296 (91%) |
+| The same, on the held-out claims, broken ones included | 83 of 90 (92%) |
+
+The 296 development claims that the agent read are in `eval/labels`, and `python eval/explanations.py judge` runs the judge on them again.
+
+The agent is a larger Claude model that was given the claims and their lines in random order, without the verdicts. It is still one maker's model grading another, and no person has read the claims.

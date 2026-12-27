@@ -7,7 +7,8 @@ import pytest
 from conftest import RAW, manifest, model, table
 
 from cartographer.budget import Budget, LimitReached, cost
-from cartographer.explain import Claim, NoAnswer, ask, explain, most_cost, read_claims, supported, writing_request
+from cartographer.check import check, judge
+from cartographer.explain import Claim, NoAnswer, ask, explain, most_cost, writing_request
 from cartographer.grounding import problems
 from cartographer.manifest import read
 from cartographer.project import trace_project
@@ -27,9 +28,8 @@ def shop():
     return project.nodes["model.shop.payments"], None, project, trace_project(project)["model.shop.payments"]
 
 
-def text(words: str, *cited: tuple[int, int]) -> Given:
-    return Given(type="text", text=words, citations=[
-        Given(start_block_index=start, end_block_index=end) for start, end in cited] or None)
+def text(words: str) -> Given:
+    return Given(type="text", text=words)
 
 
 class Client:
@@ -46,47 +46,50 @@ class Client:
         return self.answer
 
 
-def test_blank_lines_are_left_out_and_citations_still_give_the_real_line(shop, tmp_path):
-    client = Client(text("- "), text("Only paid orders are kept.", (3, 4)))
-    answer = explain(client, Budget(tmp_path / "log"), *shop)
-    blocks = client.asked[0]["messages"][0]["content"][0]["source"]["content"]
-    assert len(blocks) == 4 and all(block["text"].strip() for block in blocks)
-    assert answer.claims == [Claim("Only paid orders are kept.", (5,))]
-
-
-def test_a_claim_gathers_the_citations_of_every_block_on_its_line():
-    content = [Given(type="thinking"), text("- One "), text("fact", (0, 1)), text(" in two parts.", (2, 4)),
-               text("\n- "), text("Another.", (4, 5)), text("\n- Not cited.\n")]
-    assert read_claims(content, [1, 3, 4, 5, 9]) == [
-        Claim("One fact in two parts.", (1, 4, 5)), Claim("Another.", (9,)), Claim("Not cited.", ()),
-    ]
-
-
-def test_claude_is_given_the_resolved_links(shop):
-    request, _ = writing_request(*shop)
-    given = request["messages"][0]["content"][1]["text"]
+def test_claude_sees_numbered_lines_and_the_resolved_links(shop):
+    given = writing_request(*shop)["messages"][0]["content"]
+    assert "1: select o.id, o.amount as paid\n3: from" in given
     assert "paid: value from orders.amount" in given
     assert "rows chosen by: orders.person_id, orders.status, people.id" in given
+
+
+def test_a_fact_keeps_the_lines_that_exist_and_gets_the_line_of_its_table(shop, tmp_path):
+    facts = {"facts": [{"lines": [5, 2, 99], "fact": " Only paid orders are kept. "}, {"lines": [99], "fact": "No."}]}
+    answer = explain(Client(text(json.dumps(facts))), Budget(tmp_path / "log"), *shop)
+    assert answer.claims == [Claim("Only paid orders are kept.", (5,), (3, 4)), Claim("No.", ())]
 
 
 @pytest.mark.parametrize("claim, expected", [
     (Claim("Only orders whose `status` is `paid` are kept.", (5,)), []),
     (Claim("`paid` is `orders.amount`.", (1,)), []),
     (Claim("Only paid orders are kept.", ()), ["cites no line"]),
-    (Claim("It uses `placed_at`.", (1,)), ["names placed_at, which is not in the cited lines or the links"]),
-    (Claim("It uses the birth_date.", (1,)), ["names birth_date, which is not in the cited lines or the links"]),
+    (Claim("It uses `placed_at`.", (1,)), ["names placed_at, which is not in its lines or the links"]),
+    (Claim("It uses the birth_date.", (1,)), ["names birth_date, which is not in its lines or the links"]),
     (Claim("It reads `people.email`.", (4,)), [
-        "names email, which is not in the cited lines or the links", "names people.email, which no link leads to"]),
+        "names email, which is not in its lines or the links", "names people.email, which no link leads to"]),
 ])
 def test_names_have_to_be_in_the_cited_lines_or_the_links(shop, claim, expected):
     assert problems(claim, *shop) == expected
 
 
-def test_the_judge_sees_only_the_claim_and_its_lines(tmp_path):
-    client = Client(text(json.dumps({"why": "", "supported": False})))
-    assert supported(client, Budget(tmp_path / "log"), Claim("It is paid.", (5,)), SQL.splitlines()) is False
+def test_the_judge_sees_only_the_claim_and_its_lines(shop, tmp_path):
+    client = Client(text(json.dumps({"why": "No.", "supported": False})))
+    assert judge(client, Budget(tmp_path / "log"), Claim("It is paid.", (5,), (3,)), shop[0])[:2] == (False, "No.")
     assert client.asked[0]["messages"][0]["content"] == (
-        "Statement:\nIt is paid.\n\nCited lines:\n5: where o.status = 'paid'")
+        "The query builds `payments`.\n\nStatement:\nIt is paid.\n\n"
+        "Lines:\n3: from \"db\".\"raw\".\"orders\" as o\n...\n5: where o.status = 'paid'")
+
+
+@pytest.mark.parametrize("claim, supported, held, calls", [
+    (Claim("Only `paid` orders are kept.", (5,)), True, True, 1),
+    (Claim("Only `paid` orders are kept.", (5,)), False, False, 1),
+    (Claim("It uses `placed_at`.", (5,)), True, False, 1),
+    (Claim("It cites nothing.", ()), True, False, 0),
+])
+def test_a_claim_is_shown_only_if_it_passes_both_checks(shop, tmp_path, claim, supported, held, calls):
+    client = Client(text(json.dumps({"why": "", "supported": supported})))
+    [found] = check(client, Budget(tmp_path / "log"), [claim], *shop)
+    assert found.holds is held and len(client.asked) == calls
 
 
 def test_spending_stops_before_the_limit_and_is_remembered(tmp_path):
