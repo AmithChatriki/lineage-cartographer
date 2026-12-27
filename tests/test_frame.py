@@ -1,0 +1,36 @@
+"""The lines that are looked up to go with a cited one."""
+
+import pytest
+
+from cartographer.frame import frame
+
+SQL = """with latest as (
+    select team, winner
+    from results
+    where done
+),
+rated as (
+    select
+        g.id,
+        case
+            when l.winner = 'x' then 1
+            else 2
+        end as side
+    from games as g
+    left join latest as l on l.team = g.team
+    left join parks as p on p.id = g.park_id
+)
+select id, side
+from rated"""
+
+
+@pytest.mark.parametrize("cited, added", [
+    ((4,), {1, 3}),
+    # The step, its table, the join that `l` names, and the name the expression ends up with.
+    ((10,), {6, 12, 13, 14}),
+    ((8,), {6, 13}),
+    ((17,), {18}),
+    ((), set()),
+])
+def test_a_line_gets_its_step_its_tables_and_its_column(cited, added):
+    assert frame(SQL, "duckdb", cited) - set(cited) == added
