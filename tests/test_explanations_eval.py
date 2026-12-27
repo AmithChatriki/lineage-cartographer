@@ -46,6 +46,7 @@ def test_a_run_is_scored_and_priced(projects, tmp_path):
     shown = report("dev", results)
     assert "Explanations written: 40 of 40 (100%)" in shown
     assert "Claims shown, because they pass both: 40 of 40 (100%)" in shown
+    assert "Claims left out: 0 of 40 (0%)" in shown and "lose one or more claims: 0 of 40 (0%)" in shown
     assert "Required facts present in what is shown: 110 of 110 (100%)" in shown
     assert budget.spent == pytest.approx((80 + len(results["broken"])) * 0.00015)
 
@@ -72,3 +73,14 @@ def test_the_reader_gets_no_hint_and_its_answers_are_matched_back(projects, tmp_
     assert "the reader supports 60 of 60 (100%)" in said
     apart = sum(70 <= int(row["claim"][6:-1]) < 100 for row in given)
     assert f"agree on {90 - apart} of 90" in said
+
+
+def test_a_claim_that_is_left_out_is_counted_and_its_fact_is_lost():
+    [item] = [item for item in read_jsonl(ITEMS) if item["id"] == "E11"]
+    first, second = ({"text": "", "lines": fact["lines"], "frame": [], "problems": [], "supported": True}
+                     for fact in item["facts"][:2])
+    results = {"model": "", "date": "", "broken": [], "explanations": [
+        {"id": "E11", "run": 0, "cost": 0, "seconds": 1, "claims": [first, {**second, "supported": False}]}]}
+    shown = report("dev", results)
+    assert "Claims left out: 1 of 2 (50%)" in shown and "lose one or more claims: 1 of 1 (100%)" in shown
+    assert f"Required facts present in what is shown: 1 of {len(item['facts'])}" in shown

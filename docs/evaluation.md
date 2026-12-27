@@ -71,6 +71,8 @@ What is measured on the held-out items:
 - **Can the checks fail?** Thirty claims are broken on purpose.
 - **Coverage.** Each item has two or three facts that a useful explanation must include, written down with their lines before the first run. A fact counts as present when a shown claim cites one of its lines.
 
+The first mark covers only what is shown, and leaving claims out is part of how it is met. So the share of claims left out, and how many explanations lose one or more, are reported next to it wherever it appears.
+
 | Metric | Pass mark on held-out |
 |---|---|
 | Shown claims that the agent supports | At least 95% (57 of 60) |
@@ -78,6 +80,7 @@ What is measured on the held-out items:
 | Required facts present in what is shown | At least 80% |
 | Broken claims caught | At least 27 of 30 |
 | Agreement of the judge and the agent | At least 90% (81 of 90) |
+| Claims left out, and explanations that lose one or more | Reported, no mark |
 
 This section changed on 2026-12-27, after three development runs and before any held-out one. At first every claim was shown, and the judge's own count of supported claims was the score. The development runs showed that the judge turned down many claims that a second reader accepts, and that Haiku writes about one unsupported claim in seven. So claims are now dropped when a check fails, and the score comes from the reader, because a judge cannot grade its own filter. The marks for support, invented columns, coverage and broken claims are the ones set at the start.
 

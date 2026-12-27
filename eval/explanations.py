@@ -158,6 +158,7 @@ def report(split: str, results: dict) -> str:
         cited = {line for claim in record["claims"] if holds(claim) for line in claim["lines"]}
         wanted += len(facts[record["id"]])
         present += sum(bool(cited & set(fact["lines"])) for fact in facts[record["id"]])
+    losing = sum(not all(map(holds, record["claims"])) for record in written)
     invented = sum("no link leads to" in problem for claim in claims for problem in claim["problems"])
     seconds = sorted(record["seconds"] for record in written)
     return "\n".join([
@@ -166,6 +167,8 @@ def report(split: str, results: dict) -> str:
         f"Claims the judge supports: {share(sum(claim['supported'] for claim in claims), len(claims))}",
         f"Claims that pass every rule: {share(sum(not claim['problems'] for claim in claims), len(claims))}",
         f"Claims shown, because they pass both: {share(sum(map(holds, claims)), len(claims))}",
+        f"Claims left out: {share(len(claims) - sum(map(holds, claims)), len(claims))}",
+        f"Explanations that lose one or more claims: {share(losing, len(written))}",
         f"Claims naming an upstream column the graph lacks: {invented}",
         f"Required facts present in what is shown: {share(present, wanted)}",
         f"Explanations with fewer than two claims left: {sum(sum(map(holds, r['claims'])) < 2 for r in written)}",
