@@ -29,6 +29,8 @@ A drafted label also gives a line of the compiled SQL for each upstream column: 
 
 ## Who labels what
 
+### Tuva
+
 No person has checked these labels. Claude drafted all 200 Tuva labels, and a separate Claude agent then labeled 50 of them again, spread over the segments. It was given the SQL and these rules, without the drafts, the tracer or its results. Its session also showed some general notes about this project, which held no answers. A person was meant to label the 50, and the agent took that place.
 
 The two readings agree on all 50 items and all 92 links, so there was nothing to settle. `python eval/agreement.py` repeats the comparison. It shows that the rules can be followed the same way twice. It does not show what a person would find: both readers are the same kind of model and can share a blind spot.
@@ -40,3 +42,7 @@ cd eval/labels && sha256sum -c tuva_labels.sha256
 ```
 
 Any later correction goes in as a separate commit, after the original drafts.
+
+### nba-monte-carlo
+
+Claude labeled these 40 columns alone, with no second reading. The tracer already existed by then, but it had not been run on this project: the labels were written from the SQL and their fingerprint taken first, in `eval/labels/nba_labels.sha256`.

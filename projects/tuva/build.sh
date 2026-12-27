@@ -41,4 +41,4 @@ dbt seed --threads 1 --vars "$vars"
 dbt run --threads 4 --vars "$vars"
 dbt compile --threads 4 --vars "$vars" --quiet
 
-python "$here/export.py" target/manifest.json "$TUVA_DUCKDB_PATH" "$here"
+python "$here/../export.py" target/manifest.json "$TUVA_DUCKDB_PATH" "$here"

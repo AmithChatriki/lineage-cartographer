@@ -4,7 +4,7 @@ An upstream model must be a direct dependency, the column must exist in the
 warehouse, and the cited line must name the column or carry a star. This finds
 slips in writing the labels down. It cannot tell whether a label is right.
 
-Usage: python eval/check_labels.py eval/labels/tuva_labels.jsonl
+Usage: python eval/check_labels.py tuva
 """
 
 import csv
@@ -16,9 +16,8 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
-PROJECT = ROOT / "projects" / "tuva"
-SAMPLE = ROOT / "eval" / "labels" / "tuva_sample.jsonl"
-STAR = re.compile(r"(?:^|[\s,.])\*\s*(?:,|$)")
+LABELS = ROOT / "eval" / "labels"
+STAR = re.compile(r"(?:^|[\s,.])\*\s*(?:,|\)|from\b|$)", re.I)
 
 
 def read_jsonl(path: Path) -> list[dict]:
@@ -43,7 +42,7 @@ def problems(label: dict, item: dict, nodes: dict, columns: dict) -> list[str]:
             found.append(f"{name}: not a direct dependency")
             continue
         upstream = nodes[edge["upstream"]]
-        if edge["column"] not in columns[upstream["schema"], upstream["alias"]]:
+        if edge["column"] not in columns[upstream["schema"], upstream.get("alias") or upstream["identifier"]]:
             found.append(f"{name}: no such column")
         line = sql[edge["line"] - 1]
         if not (re.search(rf"\b{re.escape(edge['column'])}\b", line, re.I) or STAR.search(line)):
@@ -51,15 +50,17 @@ def problems(label: dict, item: dict, nodes: dict, columns: dict) -> list[str]:
     return found
 
 
-def main(path: Path) -> int:
-    nodes = json.loads(gzip.open(PROJECT / "manifest.json.gz").read())["nodes"]
+def main(project: str) -> int:
+    folder = ROOT / "projects" / project
+    manifest = json.loads(gzip.open(folder / "manifest.json.gz").read())
+    nodes = manifest["nodes"] | manifest["sources"]
     columns = defaultdict(set)
-    with (PROJECT / "warehouse_columns.csv").open() as handle:
+    with (folder / "warehouse_columns.csv").open() as handle:
         for row in csv.DictReader(handle):
             columns[row["schema"], row["table"]].add(row["column"])
-    items = {item["id"]: item for item in read_jsonl(SAMPLE)}
+    items = {item["id"]: item for item in read_jsonl(LABELS / f"{project}_sample.jsonl")}
 
-    labels = read_jsonl(path)
+    labels = read_jsonl(LABELS / f"{project}_labels.jsonl")
     count = 0
     for label in labels:
         for problem in problems(label, items[label["id"]], nodes, columns):
@@ -71,4 +72,4 @@ def main(path: Path) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(Path(sys.argv[1])))
+    sys.exit(main(sys.argv[1]))

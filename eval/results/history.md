@@ -11,6 +11,13 @@ One row per change to the tracer or the evaluation. Labels were drafted by Claud
 | 3 | 2026-12-26 | A declared column list is no longer taken to be complete, after a flag case showed a star losing columns behind one | dev | 100% (85/85), 100% (85/85) | 100% (79/79), 100% (79/79) | 100% (93/93), 100% (93/93) | 0 of 80 | Yes. Tuva's links do not change |
 | 3 | 2026-12-27 | The same tracer, scored once | held-out | 100% (126/126), 100% (126/126) | 100% (105/105), 100% (105/105) | 100% (97/97), 100% (97/97) | 0 of 120 | |
 | 1 | 2026-12-27 | The same baseline, scored once | held-out | 59% (126/213), 100% (126/126) | not told apart | not covered | not reported | |
+| 3 | 2026-12-27 | The same tracer on nba-monte-carlo, scored once | transfer | 94% (30/32), 71% (30/42) | 100% (26/26), 87% (26/30) | not labeled | 2 of 40 | |
+
+### The transfer set misses its mark
+
+On a project it had never seen, the tracer gets 32 of 40 columns right. Over both kinds of link, precision is 97% (56/58) and recall is 78% (56/72), against marks of 90% for each. So Tuva's 100% was partly a fact about Tuva, where nearly every column name is in lower case. Here names mix cases, several models are a bare star over a CSV file, and nothing declares the file's columns.
+
+Of the 8 wrong columns, 6 are marked as not fully traced, which is what the tool is meant to do when it cannot follow something. The other 2 are silent misses: marked as resolved with a link missing. Both name the right column in the wrong letter case (`vistm` for `VisTm`), because the model it comes from was one of those not traced. Together with Tuva that is 2 of 145 held-out columns, exactly at the limit.
 
 ### How far to trust 100%
 
