@@ -98,6 +98,7 @@ ONE_PER_PERSON = {
     "a test": "{people}",
     "a group by": "(select id, max(email) as email from {people} group by id)",
     "a distinct": "(select distinct id from {people})",
+    "a distinct with a constant": "(select distinct id, 1 as known from {people})",
     "a first-row filter": "(select * from {people} qualify row_number() over (partition by id order by email) = 1)",
     "a numbered row": "(select * from (select *, row_number() over (partition by id order by email) as n "
                       "from {people}) where n = 1)",

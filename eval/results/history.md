@@ -54,4 +54,12 @@ Sixty planted issues and 60 look-alikes, half for development. Each cell gives p
 
 All three flags meet their marks. The one held-out false alarm has not been looked into, because fixing it would turn that case into a development case.
 
-Claude wrote the cases and the rules, so the cases may favour what the rules can do. The join cases are the exception: their labels are confirmed by running the SQL, 40 of 40. How often a flag raised on Tuva as published is worth raising is a separate question, and is not measured yet.
+Claude wrote the cases and the rules, so the cases may favour what the rules can do. The join cases are the exception: their labels are confirmed by running the SQL, 40 of 40.
+
+### Flags on Tuva as published
+
+The rules raise 568 flags on Tuva when nobody says which models are marts: 344 joins, 211 models without tests and 13 personal columns. Claude read 50 of them, drawn at random, against the SQL and the project's tests. No person has.
+
+- **49 of 50 say something true.** The wrong one was a join to a list made by `select distinct`, whose extra column is always 1. A constant no longer hides the key, and the joins go from 344 to 343.
+- **True is not the same as useful.** Of the 32 joins in the draw, 19 are to 12 reference tables, such as a list of diagnosis codes, that have no uniqueness test. The codes are very likely unique. The fix is one test on each table, so the command line now shows such flags once, by cause: 343 joins come from 164 causes.
+- **Four of the joins match on a range of dates**, and each of those models then numbers the matches so that a later step can keep one. The rule cannot see that.

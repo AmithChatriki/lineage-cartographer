@@ -8,7 +8,7 @@ It did worse on SQL it had never met: 32 of 40 on a second project, where it sai
 
 The Tuva answers it is scored against were drafted by Claude, which also wrote the tracer. A separate Claude agent, given only the SQL and the rules, labeled 50 items again and agreed on all 50. No person has checked them. The [results history](eval/results/history.md) says what has been measured and what that is worth.
 
-Three risk rules run on top of it: personal data in a mart, a model without tests, and a join that may multiply rows. On 30 held-out planted issues they caught all 30, with one false alarm on 30 look-alikes. It cannot be used from the command line yet, and the explanations and demo are still to come.
+Three risk rules run on top of it: personal data in a mart, a model without tests, and a join that may multiply rows. On 30 held-out planted issues they caught all 30, with one false alarm on 30 look-alikes. On the healthcare project as published, 49 of 50 flags drawn at random say something true. The explanations and demo are still to come.
 
 - [Decision record](docs/decision-record.md): how columns are traced, and what was rejected
 - [Threat model](docs/threat-model.md): mostly about wrong answers that look complete
@@ -16,6 +16,43 @@ Three risk rules run on top of it: personal data in a mart, a model without test
 - [Labeling rules](docs/labeling.md): how a correct answer is written down
 - [Tuva Core](projects/tuva/README.md): the public dbt project it is developed and measured on
 - [nba-monte-carlo](projects/nba/README.md): the second project, for testing whether the results carry over
+
+## Use it
+
+```
+pip install -e .
+dbt compile
+cartographer trace target/manifest.json orders amount
+cartographer impact target/manifest.json orders amount
+cartographer flags target/manifest.json --mart 'models/marts/*'
+```
+
+`trace` shows where a column comes from, with the line that reads it. `impact` lists what a change to it reaches. Both say which models could not be fully traced. No warehouse is needed, and nothing leaves the machine. For example, on the second project:
+
+```
+$ cartographer impact projects/nba/manifest.json.gz nba_raw_schedule series_id
+A change to nba_raw_schedule.series_id reaches 7 models.
+
+holds the value
+  nba_post_season_schedule.series_id
+  nba_schedules.series_id
+  playoff_sim_r1.series_id
+  playoff_sim_r2.series_id
+  playoff_sim_r3.series_id
+  playoff_sim_r4.series_id
+  reg_season_simulator.series_id
+
+has its rows chosen by it
+  nba_post_season_schedule
+  playoff_sim_r1
+  playoff_sim_r2
+  playoff_sim_r3
+  playoff_sim_r4
+
+not fully traced, so links may be missing here
+  nba_results_log: a python model
+  nba_tiebreakers_optimized: a python model
+```
 
 ## Run the checks
 
