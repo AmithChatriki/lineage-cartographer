@@ -1,6 +1,6 @@
 """Scores the traced lineage against the labels, one segment at a time.
 
-Usage: python eval/lineage.py LABELS [--held-out] [--misses]
+Usage: python eval/lineage.py tuva|nba [--held-out] [--misses]
 
 Only the dev items are scored unless --held-out is given, so that work on the
 tracer is not steered by the held-out ones. --misses prints what went wrong,
@@ -18,8 +18,8 @@ from cartographer.manifest import load
 from cartographer.project import TracedModel, trace_project
 
 ROOT = Path(__file__).parents[1]
-SAMPLE = ROOT / "eval" / "labels" / "tuva_sample.jsonl"
-SEGMENTS = ("rename", "expression", "case", "aggregate", "window", "union", "star", "row")
+LABELS = ROOT / "eval" / "labels"
+SEGMENTS = ("rename", "expression", "case", "aggregate", "window", "union", "star", "row", "transfer")
 # Upstream table, upstream column and kind. The line is checked apart from this.
 Link = tuple[str, str, str]
 
@@ -51,6 +51,13 @@ class Result:
 
 def read_jsonl(path: Path) -> list[dict]:
     return [json.loads(line) for line in path.read_text().splitlines()]
+
+
+def read_set(project: str, split: str) -> tuple[list[dict], dict[str, list[dict]]]:
+    """The items of one split, and the labeled links of every item by its id."""
+    items = [item for item in read_jsonl(LABELS / f"{project}_sample.jsonl") if item["split"] == split]
+    labels = {label["id"]: label["edges"] for label in read_jsonl(LABELS / f"{project}_labels.jsonl")}
+    return items, labels
 
 
 def traced(item: dict, models: dict[str, TracedModel]) -> Trace:
@@ -97,17 +104,16 @@ def table(result: Result) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    parser.add_argument("labels", type=Path)
+    parser.add_argument("project", choices=["tuva", "nba"])
     parser.add_argument("--held-out", action="store_true")
     parser.add_argument("--misses", action="store_true")
     args = parser.parse_args()
     if args.held_out and args.misses:
         parser.error("held-out misses are not shown, so that nobody tunes on them")
 
-    split = "held-out" if args.held_out else "dev"
-    items = [item for item in read_jsonl(SAMPLE) if item["split"] == split]
-    labels = {label["id"]: label["edges"] for label in read_jsonl(args.labels)}
-    result = score(items, labels, trace_project(load(ROOT / "projects" / "tuva" / "manifest.json.gz")))
+    items, labels = read_set(args.project, "held-out" if args.held_out else "dev")
+    manifest = load(ROOT / "projects" / args.project / "manifest.json.gz")
+    result = score(items, labels, trace_project(manifest))
 
     columns = sum(item["column"] is not None for item in items)
     print(table(result))

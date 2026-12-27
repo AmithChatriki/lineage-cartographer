@@ -20,7 +20,7 @@ The unit is one output column of one model, labeled with every direct upstream c
 
 A column that fits several segments goes to the one lowest in the table.
 
-Labels are written from the compiled SQL before the parser exists, by the rules in [labeling.md](labeling.md), and a fingerprint of the drafts is committed first. Claude drafts them, and a separate Claude agent labels 50 of the Tuva items again from the SQL and the rules alone. The agreement between the two is reported, and every disagreement is settled by reading the SQL. The plan was for a person to do the second reading. That changed on 2026-12-27, before any held-out lineage item was scored.
+Labels are written from the compiled SQL by the rules in [labeling.md](labeling.md): Tuva's before the parser existed, and the transfer set's before the parser was run on that project. A fingerprint of the drafts is taken first. Claude drafts them, and a separate Claude agent labels 50 of the Tuva items again from the SQL and the rules alone. The agreement between the two is reported, and every disagreement is settled by reading the SQL. The plan was for a person to do the second reading. That changed on 2026-12-27, before any held-out lineage item was scored.
 
 | Metric | Pass mark on held-out |
 |---|---|

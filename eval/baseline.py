@@ -3,7 +3,7 @@
 It gets help that the tracer does not: the real columns of every table, read
 from the warehouse. It has one kind of link, so only value links are scored.
 
-Usage: python eval/baseline.py LABELS [--held-out]
+Usage: python eval/baseline.py [--held-out]
 """
 
 import argparse
@@ -13,7 +13,7 @@ import json
 from pathlib import Path
 
 import sqlglot
-from lineage import SAMPLE, SEGMENTS, Score, percent, read_jsonl
+from lineage import SEGMENTS, Score, percent, read_set
 from sqlglot import exp
 from sqlglot.lineage import lineage
 
@@ -67,17 +67,16 @@ def upstream(column: str, sql: str, schema: dict, owners: dict) -> set[tuple[str
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    parser.add_argument("labels", type=Path)
     parser.add_argument("--held-out", action="store_true")
     args = parser.parse_args()
 
     nodes = json.loads(gzip.open(PROJECT / "manifest.json.gz").read())["nodes"]
     nodes = {id: n for id, n in nodes.items() if n["resource_type"] in ("model", "seed")}
     schema, owners = tables(nodes)
-    labels = {label["id"]: label["edges"] for label in read_jsonl(args.labels)}
-    scores = {segment: Score() for segment in SEGMENTS if segment != "row"}
-    for item in read_jsonl(SAMPLE):
-        if item["column"] and (item["split"] == "held-out") == args.held_out:
+    items, labels = read_set("tuva", "held-out" if args.held_out else "dev")
+    scores = {segment: Score() for segment in SEGMENTS if segment not in ("row", "transfer")}
+    for item in items:
+        if item["column"]:
             found = upstream(item["column"], nodes[item["model"]]["compiled_code"], schema, owners)
             labeled = {(e["upstream"], e["column"]) for e in labels[item["id"]] if e["kind"] == "value"}
             scores[item["segment"]].add(found, labeled)

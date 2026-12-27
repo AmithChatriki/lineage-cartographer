@@ -1,9 +1,10 @@
-"""Keeps the parts of Tuva's manifest that lineage reads, and the columns DuckDB built.
+"""Keeps the parts of a manifest that lineage reads, and the columns DuckDB built.
 
 Usage: python export.py MANIFEST DUCKDB_FILE OUT_DIR
 """
 
 import csv
+import glob
 import gzip
 import json
 import sys
@@ -50,6 +51,14 @@ def main(manifest_path: str, database: str, out_dir: str) -> None:
                 described = connection.execute(f"describe {node['compiled_code']}").fetchall()
                 rows += [
                     (node["schema"], node["alias"], position, name, kind)
+                    for position, (name, kind, *_) in enumerate(described, start=1)
+                ]
+        # A source that is a file outside the database has no table there either.
+        for source in manifest["sources"].values():
+            if "external_location" in source["meta"] and glob.glob(source["relation_name"].strip("'")):
+                described = connection.execute(f"describe select * from {source['relation_name']}").fetchall()
+                rows += [
+                    (source["schema"], source["identifier"], position, name, kind)
                     for position, (name, kind, *_) in enumerate(described, start=1)
                 ]
     with (out / "warehouse_columns.csv").open("w", newline="") as handle:
