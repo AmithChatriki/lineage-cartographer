@@ -18,6 +18,10 @@ eval/results/*_dev.json
 # Where projects/tuva/build.sh clones and builds.
 /build/
 
+# The demo as built, and the packages it is built from.
+/demo/dist/
+/demo/node_modules/
+
 # Editor and OS
 .vscode/
 .DS_Store

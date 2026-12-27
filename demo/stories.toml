@@ -1,0 +1,134 @@
+# The three questions on the demo page, and a plain name for every table their routes pass.
+# These words are written by hand from the SQL. The routes themselves come from the tracer.
+
+[[story]]
+project = "tuva"
+table = "core__patient"
+column = "birth_date"
+direction = "back"
+question = "Where does a patient's birth date come from?"
+scene = "A health company keeps one final list of its patients. Someone spots a wrong birth date on it and needs to know which file to fix."
+answer = "It comes from two files: one from the insurer and one from the clinic. When a person is in both, the insurer's date wins, so check that file first."
+
+[[story]]
+project = "nba"
+table = "team_matchups"
+column = "home_team_win_probability"
+direction = "back"
+question = "What decides a team's chance of winning at home?"
+scene = "A basketball forecast says how likely the home team is to win. Before trusting the number, you want to know what it is built from."
+answer = "Only the two teams' strength ratings, plus a fixed bonus for playing at home. A rating is the starting one until a team has played, and its latest one after that."
+left_out = "The code gives the 100 extra points to the home team. This sentence gives them to the away team."
+
+[[story]]
+project = "nba"
+table = "nba_team_ratings"
+column = "elo_rating"
+direction = "on"
+question = "What changes if someone edits the starting ratings?"
+scene = "The same forecast begins with one file of team ratings. Someone wants to edit that file and asks what else will move."
+answer = "Eleven other tables, including the odds, the game predictions and the season report. Tables that never use the ratings are not on the map."
+
+[tuva.synthetic_data__eligibility]
+name = "Insurance file"
+text = "The insurer's list of who is covered, with each person's birth date. One route starts here. The people in this public example are made up."
+
+[tuva.eligibility]
+name = "First copy"
+text = "The insurance file is copied into the database. The birth date is not touched."
+
+[tuva.input_layer__eligibility]
+name = "Way in"
+text = "Another plain copy. This is the table where a company would plug in its own insurance data."
+
+[tuva.int_eligibility_casting]
+name = "Formats fixed"
+text = "Each value is stored in the right format. The birth date becomes a real date, not just text that looks like one."
+
+[tuva.int_eligibility_dates_normalized]
+name = "Dates set aside"
+text = "All the dates move to a small table of their own. The birth date gets a new name here, which is where a search by name would lose it."
+
+[tuva.normalized__eligibility]
+name = "Dates put back"
+text = "The dates are joined to the rest of each person's insurance details, and the birth date gets its old name back."
+
+[tuva.normalized__eligibility_remove_duplicates]
+name = "Repeats removed"
+text = "Someone listed several times by the same insurer is cut down to one row. Cover that is still running is preferred over cover that has ended."
+
+[tuva.synthetic_data__patient]
+name = "Clinic file"
+text = "The clinic's own patient records. The other route starts here. The same person can be in this file and in the insurer's."
+
+[tuva.patient]
+name = "First copy"
+text = "The clinic file is copied into the database. The birth date is not touched."
+
+[tuva.input_layer__patient]
+name = "Way in"
+text = "Another plain copy. This is the table where a company would plug in its own clinic data."
+
+[tuva.normalized__patient]
+name = "Formats fixed"
+text = "The birth date becomes a real date. If it can't be read as one, it is left blank, so a typing mistake in the file shows up as a missing date."
+
+[tuva.core__int_patient_remove_duplicates]
+name = "Repeats removed"
+text = "Someone listed several times by the same clinic is cut down to one row: the one that was loaded last."
+
+[tuva.core__patient]
+name = "Final patient list"
+text = "The table that people read. The two routes meet here. When both hold the same person under the same data source, the insurer's record is kept and the clinic's is dropped. The birth date is also used to work out the person's age."
+
+[nba.nba_team_ratings]
+name = "Starting ratings file"
+text = "One number per team for how strong it is before any game is played. Higher is stronger."
+
+[nba.nba_raw_team_ratings]
+name = "Ratings loaded"
+text = "The file is copied into the database as it is."
+
+[nba.nba_elo_rollforward]
+name = "Rating after each game"
+text = "Moves both teams' ratings after every game played. This step is written in Python, and the tool only reads SQL. So the line stops here, and the tool says so instead of guessing what comes before."
+
+[nba.nba_latest_elo]
+name = "Latest ratings"
+text = "Keeps each team's rating from after its most recent game, next to the rating it started with."
+
+[nba.nba_ratings]
+name = "Ratings in use"
+text = "Picks one rating per team: the latest one if the team has played, and the starting one if it hasn't."
+
+[nba.team_matchups]
+name = "Every match-up"
+text = "Pairs every team with every other team. The gap between the two ratings, with 100 points added for the home team, becomes the home team's chance of winning."
+
+[nba.nba_reg_season_schedule]
+name = "Regular season"
+text = "The list of regular season games, with both teams' ratings written next to each one."
+
+[nba.nba_schedules]
+name = "All games"
+text = "Regular season and playoff games in one list."
+
+[nba.reg_season_simulator]
+name = "Season played out"
+text = "Every game is played many times over with random numbers. The ratings set how often each team wins."
+
+[nba.reg_season_predictions]
+name = "Game predictions"
+text = "For each game: the expected winner, the expected score and the betting odds. All of them move with the ratings."
+
+[nba.reg_season_end]
+name = "Wins counted"
+text = "Counts each team's wins in every simulated season. No rating is copied here, but the ratings decided who won, so the counts move too."
+
+[nba.tournament_end]
+name = "Cup standings"
+text = "Works out each team's place in the in-season cup from the simulated games, and who goes through."
+
+[nba.season_summary]
+name = "Season report"
+text = "One row per team for people to read. It shows the team's rating and how far it has moved since the start."

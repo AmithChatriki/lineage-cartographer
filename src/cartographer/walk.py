@@ -28,18 +28,17 @@ class Walk:
     unsure: dict[str, set[str]]
 
 
-def origins(id: str, column: str, traced: dict[str, TracedModel]) -> Walk:
-    """The columns that a column starts from: the ones that no model made."""
+def ancestry(id: str, column: str, traced: dict[str, TracedModel]) -> Walk:
+    """The column itself and every column behind it, back to the ones that no model made."""
     found: set[Step] = set()
     unsure: dict[str, set[str]] = defaultdict(set)
-    waiting, seen = deque([Step(id, column, Kind.VALUE)]), set()
+    waiting = deque([Step(id, column, Kind.VALUE)])
     while waiting:
         step = waiting.popleft()
-        if step in seen:
+        if step in found:
             continue
-        seen.add(step)
+        found.add(step)
         if step.node not in traced:
-            found.add(step)
             continue
         trace = traced[step.node].column(step.column)
         if trace.gaps:
@@ -48,6 +47,12 @@ def origins(id: str, column: str, traced: dict[str, TracedModel]) -> Walk:
             kind = Kind.VALUE if step.kind is edge.kind is Kind.VALUE else Kind.CONDITION
             waiting.append(Step(edge.upstream, edge.column, kind))
     return Walk(strongest(found), dict(unsure))
+
+
+def origins(id: str, column: str, traced: dict[str, TracedModel]) -> Walk:
+    """The columns that a column starts from: the ones that no model made."""
+    walk = ancestry(id, column, traced)
+    return Walk([step for step in walk.steps if step.node not in traced], walk.unsure)
 
 
 def impact(id: str, column: str, manifest: Manifest, traced: dict[str, TracedModel]) -> Walk:

@@ -8,7 +8,7 @@ It did worse on SQL it had never met: 32 of 40 on a second project, where it sai
 
 The Tuva answers it is scored against were drafted by Claude, which also wrote the tracer. A separate Claude agent, given only the SQL and the rules, labeled 50 items again and agreed on all 50. No person has checked them, or the explanations. The [results history](eval/results/history.md) says what has been measured and what that is worth.
 
-Three risk rules run on top of it: personal data in a mart, a model without tests, and a join that may multiply rows. On 30 held-out planted issues they caught all 30, with one false alarm on 30 look-alikes. On the healthcare project as published, 49 of 50 flags drawn at random say something true. The demo is still to come.
+Three risk rules run on top of it: personal data in a mart, a model without tests, and a join that may multiply rows. On 30 held-out planted issues they caught all 30, with one false alarm on 30 look-alikes. On the healthcare project as published, 49 of 50 flags drawn at random say something true.
 
 Claude Haiku can put a column or a model into words, citing its SQL lines, and only what passes two checks is shown. On held-out items, a separate Claude agent agreed with 59 of 60 of the statements shown (98%). To get there, the checks leave out 10% of what Haiku writes, and 21 of 60 explanations lose a statement. What is left still holds 87% of the facts that a useful explanation must have.
 
@@ -18,6 +18,19 @@ Claude Haiku can put a column or a model into words, citing its SQL lines, and o
 - [Labeling rules](docs/labeling.md): how a correct answer is written down
 - [Tuva Core](projects/tuva/README.md): the public dbt project it is developed and measured on
 - [nba-monte-carlo](projects/nba/README.md): the second project, for testing whether the results carry over
+
+## See it
+
+The demo page draws three real routes as a train map, each stop with a plain name, a sentence and the SQL that matters. It answers questions such as "Where does a patient's birth date come from?", so it needs no knowledge of the projects. Below them the tool runs live in the browser, on either project or on a manifest of your own, which stays in the tab.
+
+```
+pip install -e .
+cd demo && npm ci --ignore-scripts && cd ..
+python demo/build.py
+python -m http.server --directory demo/dist
+```
+
+Then open http://localhost:8000. The plain names are written by hand in [demo/stories.toml](demo/stories.toml). Everything else on the maps comes from the tracer, and a test checks that the browser finds the same routes. The explanation by Claude on the page is one from the held-out run, word for word, with the statement that the checks turned down.
 
 ## Use it
 
@@ -85,6 +98,7 @@ This is the only command that sends anything: the SQL of that one model and its 
 ```
 pip install -e ".[dev]"
 python -m pytest
+node --test 'demo/*.test.js'   # after building the demo
 ```
 
-The code is under the [MIT License](LICENSE). Tuva Core's SQL, inside `projects/tuva`, stays under [Apache 2.0](projects/tuva/LICENSE), and nba-monte-carlo's, inside `projects/nba`, under its own [MIT License](projects/nba/LICENSE).
+The code is under the [MIT License](LICENSE). Tuva Core's SQL, inside `projects/tuva`, stays under [Apache 2.0](projects/tuva/LICENSE), and nba-monte-carlo's, inside `projects/nba`, under its own [MIT License](projects/nba/LICENSE). The built demo also carries Pyodide (MPL 2.0) and the Barlow and IBM Plex Mono fonts (SIL Open Font License).

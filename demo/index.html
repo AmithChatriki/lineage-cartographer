@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src blob:; connect-src 'self'; style-src 'self'; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lineage Cartographer</title>
+<meta name="claude:search" content="Lineage Cartographer draws where a piece of data comes from as a route map: every stop is a table and every line is the code between two tables. Pick one of three everyday questions, follow the route stop by stop with the SQL beside it, or trace a dbt project of your own in the browser. Also known as a column-level data lineage demo.">
+<meta name="description" content="See where a piece of data comes from, and what changes if you edit it. Drawn as a route map from the code itself.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M0 16h32' stroke='%23C4351C' stroke-width='7'/%3E%3Ccircle cx='16' cy='16' r='8' fill='%23fff' stroke='%2317201B' stroke-width='5'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <p class="brand">Lineage Cartographer</p>
+  <a href="https://github.com/AmithChatriki/lineage-cartographer">Code and test results on GitHub</a>
+</header>
+
+<main>
+  <section class="opening">
+    <h1>Where did this data come from?</h1>
+    <p>A figure in a report has usually been copied, cleaned and combined many times on the way there. This tool reads the code of every one of those steps and draws the route the data took. It also works the other way: pick a piece of data, and see what else moves if you change it.</p>
+  </section>
+
+  <section aria-label="Three example questions">
+    <h2>Pick a question</h2>
+    <div id="questions" class="questions"></div>
+    <div class="told">
+      <p id="scene"></p>
+      <p id="answer" class="answer" aria-live="polite"></p>
+    </div>
+    <p class="how">Each stop is a table of data, and each line is the code that takes data from one table to the next. Tap a stop to see what happens there.</p>
+    <div id="map" class="mapbox"></div>
+    <ul id="key" class="key">
+      <li data-kind="value"><span class="sample value"></span>The data itself travels here</li>
+      <li data-kind="condition"><span class="sample condition"></span>The data only helps decide something</li>
+      <li data-kind="row"><span class="sample row"></span>The data chooses or groups the rows</li>
+      <li data-kind="unread"><span class="sample unread"></span>The tool can't read what came before</li>
+    </ul>
+    <div id="stop" class="panel" aria-live="polite"></div>
+    <p id="elsewhere" class="note"></p>
+    <p class="note">The names and descriptions of the stops were written by hand for these three examples. The routes, the lines and the marked code come from the tool.</p>
+  </section>
+
+  <section class="claude">
+    <h2>Claude explains a step, and the tool checks it</h2>
+    <p class="intro">Drawing the map uses no AI. If you want a step in words, the tool can ask Claude, and then checks every sentence against the code. This is what came back for the last stop of the basketball question. One sentence was wrong, and the check caught it.</p>
+    <div class="checked">
+      <div>
+        <h3>Passed the check</h3>
+        <ul id="kept"></ul>
+        <h3>Left out, because the code says otherwise</h3>
+        <ul id="left-out" class="wrong"></ul>
+        <p id="recorded-by" class="note"></p>
+      </div>
+      <div id="recorded-code"></div>
+    </div>
+  </section>
+
+  <section class="scores">
+    <h2>How often is it right?</h2>
+    <p class="intro">Each dot is one test question. A hollow red dot is one it got wrong.</p>
+    <dl>
+      <dt>The healthcare project it was built on</dt>
+      <dd><span class="dots" data-right="120" data-wrong="0"></span><p>120 of 120 questions about where data comes from, on tables kept aside for the test.</p></dd>
+      <dt>Basketball code it had never seen</dt>
+      <dd><span class="dots" data-right="32" data-wrong="8"></span><p>32 of 40 on the first try. In 6 of the 8 it got wrong, it said that it wasn't sure.</p></dd>
+      <dt>The same code, after fixing those gaps</dt>
+      <dd><span class="dots" data-right="40" data-wrong="0"></span><p>40 of 40 on new questions.</p></dd>
+      <dt>Sentences by Claude that passed the check</dt>
+      <dd><span class="dots" data-right="59" data-wrong="1"></span><p>59 of 60 were right. To get there, the check leaves out 1 sentence in 10, and 21 of 60 explanations lose at least one.</p></dd>
+    </dl>
+    <p class="note">The answers were written by Claude and compared with those of a separate AI agent. No person has checked them.</p>
+  </section>
+</main>
+
+<section class="own">
+  <div class="inside">
+    <h2>Run it yourself</h2>
+    <p class="intro">Here the tool runs live, inside your browser. It works on projects made with dbt, a common way to write data steps in SQL. If you have one, run <code>dbt compile</code> and choose the file <code>target/manifest.json</code>. The file stays in this tab and is not sent anywhere.</p>
+    <p class="start">
+      <button type="button" data-example="tuva">Healthcare example</button>
+      <button type="button" data-example="nba">Basketball example</button>
+      <label class="file">Your own manifest.json<input type="file" id="file" accept=".json,.gz,application/json"></label>
+    </p>
+    <p id="status" role="status"></p>
+    <div id="results" hidden>
+      <div class="ask">
+        <label>Table<input id="table" list="tables" autocomplete="off" spellcheck="false"></label>
+        <datalist id="tables"></datalist>
+        <label>Column<select id="column"></select></label>
+        <button type="button" id="back">Where it comes from</button>
+        <button type="button" id="on">What it changes</button>
+      </div>
+      <p id="column-help" class="note"></p>
+      <p id="finding" class="answer" aria-live="polite"></p>
+      <div id="own-map" class="mapbox"></div>
+      <ul id="own-key" class="key">
+        <li data-kind="value"><span class="sample value"></span>The data itself travels here</li>
+        <li data-kind="condition"><span class="sample condition"></span>The data only helps decide something</li>
+        <li data-kind="row"><span class="sample row"></span>The data chooses or groups the rows</li>
+        <li data-kind="unread"><span class="sample unread"></span>The tool can't read what came before</li>
+      </ul>
+      <div id="own-stop" class="panel"></div>
+      <p id="own-elsewhere" class="note"></p>
+      <h3>Worth a second look in this project</h3>
+      <div id="risks"></div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <p>The examples are two public projects: <a href="https://github.com/tuva-health/tuva">Tuva Core</a>, which cleans up US health records and comes with made-up patients, and <a href="https://github.com/matsonj/nba-monte-carlo">nba-monte-carlo</a>, which forecasts basketball seasons.</p>
+</footer>
+<script type="module" src="page.js"></script>
+</body>
+</html>
