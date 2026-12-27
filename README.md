@@ -8,7 +8,7 @@ It did worse on SQL it had never met: 32 of 40 on a second project, where it sai
 
 The Tuva answers it is scored against were drafted by Claude, which also wrote the tracer. A separate Claude agent, given only the SQL and the rules, labeled 50 items again and agreed on all 50. No person has checked them. The [results history](eval/results/history.md) says what has been measured and what that is worth.
 
-Three risk rules run on top of it: personal data in a mart, a model without tests, and a join that may multiply rows. On 30 held-out planted issues they caught all 30, with one false alarm on 30 look-alikes. On the healthcare project as published, 49 of 50 flags drawn at random say something true. The explanations and demo are still to come.
+Three risk rules run on top of it: personal data in a mart, a model without tests, and a join that may multiply rows. On 30 held-out planted issues they caught all 30, with one false alarm on 30 look-alikes. On the healthcare project as published, 49 of 50 flags drawn at random say something true. Explanations by Claude can be asked for, but have not been scored yet. The demo is still to come.
 
 - [Decision record](docs/decision-record.md): how columns are traced, and what was rejected
 - [Threat model](docs/threat-model.md): mostly about wrong answers that look complete
@@ -27,7 +27,7 @@ cartographer impact target/manifest.json orders amount
 cartographer flags target/manifest.json --mart 'models/marts/*'
 ```
 
-`trace` shows where a column comes from, with the line that reads it. `impact` lists what a change to it reaches. Both say which models could not be fully traced. No warehouse is needed, and nothing leaves the machine. For example, on the second project:
+`trace` shows where a column comes from, with the line that reads it. `impact` lists what a change to it reaches. Both say which models could not be fully traced. No warehouse is needed, and these three send nothing anywhere. For example, on the second project:
 
 ```
 $ cartographer impact projects/nba/manifest.json.gz nba_raw_schedule series_id
@@ -53,6 +53,16 @@ not fully traced, so links may be missing here
   nba_results_log: a python model
   nba_tiebreakers_optimized: a python model
 ```
+
+Claude Haiku 5.5 can put a model or a column into words:
+
+```
+pip install -e ".[explain]"
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+cartographer explain target/manifest.json orders amount
+```
+
+This is the only command that sends anything: the SQL of that one model and its links go to the Anthropic API. Each sentence cites the lines it rests on, and is marked if it uses a name that is not in them. The cost of every call is logged in `.cartographer-spend.jsonl` in the current folder, and a call that could take the total over $1 is not made.
 
 ## Run the checks
 

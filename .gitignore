@@ -9,6 +9,8 @@ __pycache__/
 
 # The Anthropic key, used locally only.
 .env
+# What each call to Claude cost, so that the limit holds from run to run.
+.cartographer-spend.jsonl
 
 # Where projects/tuva/build.sh clones and builds.
 /build/
