@@ -82,6 +82,8 @@ The first mark covers only what is shown, and leaving claims out is part of how 
 | Agreement of the judge and the agent | At least 90% (81 of 90) |
 | Claims left out, and explanations that lose one or more | Reported, no mark |
 
+The held-out run is made once, right after a development run with the same instructions in which at least 85% of claims are shown, 80% of facts are present and 27 broken claims are caught.
+
 This section changed on 2026-12-27, after three development runs and before any held-out one. At first every claim was shown, and the judge's own count of supported claims was the score. The development runs showed that the judge turned down many claims that a second reader accepts, and that Haiku writes about one unsupported claim in seven. So claims are now dropped when a check fails, and the score comes from the reader, because a judge cannot grade its own filter. The marks for support, invented columns, coverage and broken claims are the ones set at the start.
 
 ## Speed and cost

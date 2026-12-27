@@ -39,8 +39,11 @@ their tables and query step. The checker has to see every word of the fact there
 
 - Give the numbers of all the lines that the fact rests on: each condition it mentions, and the \
 partition and order of a ranking.
+- If a value passes through several query steps, give the line that selects it in each of them, or say \
+only what happens in the last one.
 - A fact is one short sentence that stands alone. Do not refer to another fact or to "the other branch".
 - Say only what the lines show. Do not add in passing what the rest of the SQL does.
+- A fixed value that is cast to another type, such as a timestamp, is not a text.
 - A code or a fixed text is only itself. Do not say what it stands for, or why the SQL was written that way.
 - A left join drops no rows, so never call it a filter.
 - Do not say that something is missing, for example that no rows are filtered. No line can show that.

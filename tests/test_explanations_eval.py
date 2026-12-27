@@ -4,7 +4,7 @@ import json
 from types import SimpleNamespace as Given
 
 import pytest
-from explanations import ITEMS, Projects, agreement, judge_against_reader, read_jsonl, report, run, sample
+from explanations import ITEMS, Projects, agreement, judge_against_reader, read_jsonl, ready, report, run, sample
 
 from cartographer.budget import Budget
 
@@ -84,3 +84,13 @@ def test_a_claim_that_is_left_out_is_counted_and_its_fact_is_lost():
     shown = report("dev", results)
     assert "Claims left out: 1 of 2 (50%)" in shown and "lose one or more claims: 1 of 1 (100%)" in shown
     assert f"Required facts present in what is shown: 1 of {len(item['facts'])}" in shown
+    assert not ready(results)
+
+
+@pytest.mark.parametrize("supported, caught, enough", [(9, 27, True), (8, 27, False), (9, 26, False)])
+def test_the_held_out_items_wait_for_a_good_development_run(supported, caught, enough):
+    [item] = [item for item in read_jsonl(ITEMS) if item["id"] == "E11"]
+    lines = [line for fact in item["facts"] for line in fact["lines"]]
+    claims = [{"lines": lines, "problems": [], "supported": number < supported} for number in range(10)]
+    broken = [{"problems": [], "supported": number >= caught} for number in range(30)]
+    assert ready({"explanations": [{"id": "E11", "claims": claims}], "broken": broken}) is enough

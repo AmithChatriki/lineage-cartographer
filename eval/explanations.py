@@ -149,15 +149,32 @@ def share(count: int, total: int) -> str:
     return f"{count} of {total}" + (f" ({100 * count / total:.0f}%)" if total else "")
 
 
-def report(split: str, results: dict) -> str:
+def counted(results: dict) -> tuple[int, int, int, int]:
+    """Claims shown, claims written, required facts present in what is shown, and required facts."""
     facts = {item["id"]: item["facts"] for item in read_jsonl(ITEMS)}
-    written = [record for record in results["explanations"] if "claims" in record]
-    claims = [claim for record in written for claim in record["claims"]]
-    present = wanted = 0
-    for record in written:
-        cited = {line for claim in record["claims"] if holds(claim) for line in claim["lines"]}
+    shown = claims = present = wanted = 0
+    for record in results["explanations"]:
+        kept = [claim for claim in record.get("claims", []) if holds(claim)]
+        cited = {line for claim in kept for line in claim["lines"]}
+        shown += len(kept)
+        claims += len(record.get("claims", []))
+        # An explanation that was not written has none of its facts.
         wanted += len(facts[record["id"]])
         present += sum(bool(cited & set(fact["lines"])) for fact in facts[record["id"]])
+    return shown, claims, present, wanted
+
+
+def ready(results: dict) -> bool:
+    """Whether a development run is good enough to use up the one held-out run."""
+    shown, claims, present, wanted = counted(results)
+    caught = sum(not holds(case) for case in results["broken"])
+    return shown >= 0.85 * claims and present >= 0.8 * wanted and caught >= 0.9 * BROKEN
+
+
+def report(split: str, results: dict) -> str:
+    written = [record for record in results["explanations"] if "claims" in record]
+    claims = [claim for record in written for claim in record["claims"]]
+    shown, _, present, wanted = counted(results)
     losing = sum(not all(map(holds, record["claims"])) for record in written)
     invented = sum("no link leads to" in problem for claim in claims for problem in claim["problems"])
     seconds = sorted(record["seconds"] for record in written)
@@ -166,8 +183,8 @@ def report(split: str, results: dict) -> str:
         f"Explanations written: {share(len(written), len(results['explanations']))}",
         f"Claims the judge supports: {share(sum(claim['supported'] for claim in claims), len(claims))}",
         f"Claims that pass every rule: {share(sum(not claim['problems'] for claim in claims), len(claims))}",
-        f"Claims shown, because they pass both: {share(sum(map(holds, claims)), len(claims))}",
-        f"Claims left out: {share(len(claims) - sum(map(holds, claims)), len(claims))}",
+        f"Claims shown, because they pass both: {share(shown, len(claims))}",
+        f"Claims left out: {share(len(claims) - shown, len(claims))}",
         f"Explanations that lose one or more claims: {share(losing, len(written))}",
         f"Claims naming an upstream column the graph lacks: {invented}",
         f"Required facts present in what is shown: {share(present, wanted)}",
@@ -236,8 +253,12 @@ def main() -> int:
         client = connect()
         budget = Budget(ROOT / ".cartographer-spend.jsonl")
         path.write_text(json.dumps(run(command, client, budget, Projects()), indent=1) + "\n")
-        print(report(command, json.loads(path.read_text())))
-        print(f"\nSpent so far: ${budget.spent:.4f} of ${budget.limit:.2f}")
+        results = json.loads(path.read_text())
+        print(report(command, results))
+        print(f"\nSpent so far: ${budget.spent:.4f} of ${budget.limit:.2f}\n")
+        if command == "dev" and not ready(results):
+            print("Not good enough yet to use up the held-out items.", file=sys.stderr)
+            return 1
     elif command == "report" and rest:
         print(report(rest[0], json.loads((RESULTS / f"explanations_{rest[0]}.json").read_text())))
     elif command in ("sample", "agreement"):
