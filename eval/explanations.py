@@ -20,7 +20,7 @@ from pathlib import Path
 
 from cartographer.budget import Budget, LimitReached, cost
 from cartographer.explain import (
-    MODEL, Claim, NoAnswer, connect, explain, judging_request, most_cost, supported, writing_request,
+    MODEL, Claim, NoAnswer, connect, explain, judging_request, most_cost, verdict, writing_request,
 )
 from cartographer.grounding import problems
 from cartographer.manifest import load
@@ -79,8 +79,8 @@ def judge(client, budget: Budget, item: dict, claim: Claim, projects: Projects) 
     node, column, manifest, model = projects.of(item)
     found = problems(claim, node, column, manifest, model)
     # A claim that cites nothing has nothing to be judged against.
-    verdict = bool(claim.lines) and supported(client, budget, claim, node.sql.splitlines())
-    return {"text": claim.text, "lines": claim.lines, "problems": found, "supported": verdict}
+    judged = verdict(client, budget, claim, node.sql.splitlines()) if claim.lines else {"supported": False}
+    return {"text": claim.text, "lines": claim.lines, "problems": found, **judged}
 
 
 def run(split: str, client, budget: Budget, projects: Projects) -> dict:
@@ -136,7 +136,7 @@ def report(split: str, results: dict) -> str:
         f"Broken claims caught: {share(len(caught), len(results['broken']))}",
         f"Explanations with no fault: {share(len(clean), len(written))}",
         f"Cost for each of those: ${spent / len(clean):.5f}" if clean else "No explanation passed every check",
-        f"Slowest of 20: {seconds[int(len(seconds) * 0.95) - 1]} s" if seconds else "",
+        f"Time to write one: 95% took at most {seconds[int(len(seconds) * 0.95) - 1]} s" if seconds else "",
     ])
 
 

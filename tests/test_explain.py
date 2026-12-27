@@ -7,7 +7,7 @@ import pytest
 from conftest import RAW, manifest, model, table
 
 from cartographer.budget import Budget, LimitReached, cost
-from cartographer.explain import Claim, NoAnswer, ask, explain, most_cost, read_claims, supported, writing_request
+from cartographer.explain import Claim, NoAnswer, ask, explain, most_cost, read_claims, verdict, writing_request
 from cartographer.grounding import problems
 from cartographer.manifest import read
 from cartographer.project import trace_project
@@ -83,8 +83,9 @@ def test_names_have_to_be_in_the_cited_lines_or_the_links(shop, claim, expected)
 
 
 def test_the_judge_sees_only_the_claim_and_its_lines(tmp_path):
-    client = Client(text(json.dumps({"why": "", "supported": False})))
-    assert supported(client, Budget(tmp_path / "log"), Claim("It is paid.", (5,)), SQL.splitlines()) is False
+    client = Client(text(json.dumps({"why": "No.", "supported": False})))
+    judged = verdict(client, Budget(tmp_path / "log"), Claim("It is paid.", (5,)), SQL.splitlines())
+    assert judged == {"why": "No.", "supported": False}
     assert client.asked[0]["messages"][0]["content"] == (
         "Statement:\nIt is paid.\n\nCited lines:\n5: where o.status = 'paid'")
 

@@ -191,6 +191,7 @@ def explain(client: Any, budget: Budget, node: Node, column: str | None, manifes
     return Explanation(read_claims(message.content, numbers), spent_on(message), time.monotonic() - began)
 
 
-def supported(client: Any, budget: Budget, claim: Claim, sql: list[str]) -> bool:
+def verdict(client: Any, budget: Budget, claim: Claim, sql: list[str]) -> dict:
+    """Whether the cited lines support the claim, and the judge's reason."""
     message = ask(client, budget, judging_request(claim, sql))
-    return json.loads(next(block.text for block in message.content if block.type == "text"))["supported"]
+    return json.loads(next(block.text for block in message.content if block.type == "text"))
