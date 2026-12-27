@@ -36,7 +36,7 @@ Baselines, on value edges only: sqlglot's own lineage function, and dbt v2's col
 
 ## 2. Risk flags: 60 planted issues and 60 look-alikes
 
-Each planted issue is one small edit to a copy of Tuva or the DuckDB jaffle shop, with its location recorded. Each look-alike is a similar edit that should raise nothing. Half of each are dev and half held-out.
+Each planted issue is a small edit to a copy of Tuva, listed in `eval/flag_cases.py` with the model where a flag should appear. Each look-alike is a similar edit that should raise nothing. Half of each are dev and half held-out.
 
 | Flag | Planted (20 each) | Look-alikes (20 each) |
 |---|---|---|
@@ -44,7 +44,7 @@ Each planted issue is one small edit to a copy of Tuva or the DuckDB jaffle shop
 | Model without tests | All tests removed from a model; a mart left with only `not_null` | A mart whose uniqueness test covers several columns |
 | Fan-out join | Uniqueness test removed, `group by` dropped from the joined side, part of a composite key left out, a date-range join | Joined side made unique by `distinct`, `group by` or `row_number() = 1` |
 
-Every planted fan-out comes with a few made-up rows on DuckDB that show the row count growing.
+The labels of the join cases are checked by running them. `eval/fan_out_rows.py` fills the tables each model reads with a few random rows on DuckDB and counts the model's rows before and after the edit: every planted one grows in some draw, and no look-alike grows in 60.
 
 | Metric | Pass mark on held-out |
 |---|---|

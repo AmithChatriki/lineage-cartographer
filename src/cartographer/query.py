@@ -15,6 +15,7 @@ from cartographer.uniqueness import FanOut, Name, SelectKeys, Uniqueness
 INLINED_MODEL = "__dbt__cte__"
 
 UNDECLARED = "a table whose columns are not declared"
+MAYBE_MORE = "a table that may have more columns than it declares"
 UNKNOWN_TABLE = "a table that is not in the manifest"
 AMBIGUOUS = "a name that several tables could have"
 UNKNOWN_NAME = "a name that no table in the query has"
@@ -338,13 +339,20 @@ class QueryTracer:
             return merge(table.read(name, line) for table in having)
         if having:
             return gap(AMBIGUOUS)
-        might_have = [table for table in scope.tables.values() if table.incomplete]
-        if len(might_have) == 1:
-            return might_have[0].read(name, line)
-        if might_have:
+        # A table that declares nothing is the likelier owner of a name that no table lists. The
+        # others may still have it, and then the answer is given but not called complete.
+        undeclared = [table for table in scope.tables.values() if table.incomplete not in (None, MAYBE_MORE)]
+        others = [table for table in scope.tables.values() if table.incomplete == MAYBE_MORE]
+        if len(undeclared) == 1:
+            return merge([undeclared[0].read(name, line), gap(AMBIGUOUS) if others else NOTHING])
+        if undeclared:
             return gap(AMBIGUOUS)
         if name in scope.aliases:
             return scope.aliases[name]
+        if len(others) == 1:
+            return others[0].read(name, line)
+        if others:
+            return gap(AMBIGUOUS)
         if scope.outer:
             return self.unqualified(name, line, scope.outer)
         return gap(UNKNOWN_NAME)
