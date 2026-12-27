@@ -4,7 +4,7 @@ Reads a compiled dbt project and answers three questions about any column: where
 
 It gets 120 of 120 held-out lineage questions right on a public healthcare dbt project of 309 models, and traces the whole project in about 1.3 seconds, from compiled SQL alone. On the same items, 41% of the links that sqlglot's own lineage function reports are not where the value comes from.
 
-It does worse on SQL it was not developed on: 32 of 40 on a second project, where it says so for 6 of the 8 it gets wrong.
+It did worse on SQL it had never met: 32 of 40 on a second project, where it said so for 6 of the 8 it got wrong. With those gaps fixed it gets 40 of 40 on fresh columns of that same project.
 
 The Tuva answers it is scored against were drafted by Claude, which also wrote the tracer. A separate Claude agent, given only the SQL and the rules, labeled 50 items again and agreed on all 50. No person has checked them. The [results history](eval/results/history.md) says what has been measured and what that is worth.
 

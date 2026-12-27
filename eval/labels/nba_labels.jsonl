@@ -38,3 +38,43 @@
 {"id": "N38", "edges": [{"upstream": "model.sports_sims.reg_season_simulator", "column": "include_actuals", "kind": "condition", "line": 10}]}
 {"id": "N39", "edges": [{"upstream": "model.sports_sims.nba_teams", "column": "tournament_group", "kind": "condition", "line": 39}, {"upstream": "model.sports_sims.reg_season_predictions", "column": "actual_margin", "kind": "condition", "line": 63}, {"upstream": "model.sports_sims.reg_season_predictions", "column": "implied_line", "kind": "condition", "line": 63}, {"upstream": "model.sports_sims.reg_season_simulator", "column": "include_actuals", "kind": "condition", "line": 10}]}
 {"id": "N40", "edges": []}
+{"id": "N41", "edges": [{"upstream": "model.sports_sims.nba_raw_schedule", "column": "date", "kind": "value", "line": 3}]}
+{"id": "N42", "edges": []}
+{"id": "N43", "edges": [{"upstream": "model.sports_sims.nba_raw_team_ratings", "column": "conf", "kind": "value", "line": 4}]}
+{"id": "N44", "edges": [{"upstream": "model.sports_sims.nba_latest_elo", "column": "latest_ratings", "kind": "condition", "line": 6}, {"upstream": "model.sports_sims.nba_latest_elo", "column": "elo_rating", "kind": "condition", "line": 6}, {"upstream": "model.sports_sims.nba_latest_elo", "column": "elo_rating", "kind": "value", "line": 7}, {"upstream": "model.sports_sims.nba_raw_team_ratings", "column": "elo_rating", "kind": "value", "line": 8}]}
+{"id": "N45", "edges": [{"upstream": "model.sports_sims.nba_raw_team_ratings", "column": "team_long", "kind": "value", "line": 7}, {"upstream": "source.sports_sims.nba.nba_results", "column": "Home/Neutral", "kind": "value", "line": 3}, {"upstream": "source.sports_sims.nba.nba_results", "column": "Visitor/Neutral", "kind": "value", "line": 3}, {"upstream": "source.sports_sims.nba_dlt.games", "column": "away_points", "kind": "condition", "line": 2}, {"upstream": "source.sports_sims.nba_dlt.games", "column": "home_points", "kind": "condition", "line": 2}, {"upstream": "source.sports_sims.nba.nba_results", "column": "PTS", "kind": "condition", "line": 3}, {"upstream": "source.sports_sims.nba.nba_results", "column": "PTS_1", "kind": "condition", "line": 3}]}
+{"id": "N46", "edges": [{"upstream": "source.sports_sims.nba_dlt.games", "column": "away_points", "kind": "value", "line": 2}, {"upstream": "source.sports_sims.nba_dlt.games", "column": "home_points", "kind": "value", "line": 2}, {"upstream": "source.sports_sims.nba.nba_results", "column": "PTS", "kind": "value", "line": 3}, {"upstream": "source.sports_sims.nba.nba_results", "column": "PTS_1", "kind": "value", "line": 3}, {"upstream": "source.sports_sims.nba_dlt.games", "column": "away_points", "kind": "condition", "line": 2}, {"upstream": "source.sports_sims.nba_dlt.games", "column": "home_points", "kind": "condition", "line": 2}, {"upstream": "source.sports_sims.nba.nba_results", "column": "PTS", "kind": "condition", "line": 3}, {"upstream": "source.sports_sims.nba.nba_results", "column": "PTS_1", "kind": "condition", "line": 3}]}
+{"id": "N47", "edges": [{"upstream": "source.sports_sims.nba.nba_results", "column": "Notes", "kind": "value", "line": 3}]}
+{"id": "N48", "edges": [{"upstream": "model.sports_sims.nba_raw_team_ratings", "column": "team_long", "kind": "value", "line": 7}, {"upstream": "source.sports_sims.nba.nba_results", "column": "Home/Neutral", "kind": "value", "line": 3}, {"upstream": "source.sports_sims.nba.nba_results", "column": "Visitor/Neutral", "kind": "value", "line": 3}, {"upstream": "source.sports_sims.nba_dlt.games", "column": "away_points", "kind": "condition", "line": 2}, {"upstream": "source.sports_sims.nba_dlt.games", "column": "home_points", "kind": "condition", "line": 2}, {"upstream": "source.sports_sims.nba.nba_results", "column": "PTS", "kind": "condition", "line": 3}, {"upstream": "source.sports_sims.nba.nba_results", "column": "PTS_1", "kind": "condition", "line": 3}]}
+{"id": "N49", "edges": [{"upstream": "source.sports_sims.nba.nba_schedule", "column": "Arena", "kind": "value", "line": 9}]}
+{"id": "N50", "edges": [{"upstream": "source.sports_sims.nba.nba_schedule", "column": "series_id", "kind": "value", "line": 11}]}
+{"id": "N51", "edges": [{"upstream": "source.sports_sims.nba.nba_team_ratings", "column": "conf", "kind": "value", "line": 1}]}
+{"id": "N52", "edges": []}
+{"id": "N53", "edges": [{"upstream": "model.sports_sims.nba_elo_rollforward", "column": "visiting_team_elo_rating", "kind": "value", "line": 14}, {"upstream": "model.sports_sims.nba_ratings", "column": "elo_rating", "kind": "value", "line": 14}]}
+{"id": "N54", "edges": [{"upstream": "model.sports_sims.nba_results_log", "column": "hmtm", "kind": "value", "line": 5}, {"upstream": "model.sports_sims.nba_results_log", "column": "vstm", "kind": "value", "line": 16}]}
+{"id": "N55", "edges": [{"upstream": "model.sports_sims.nba_results_log", "column": "type", "kind": "value", "line": 10}]}
+{"id": "N56", "edges": [{"upstream": "model.sports_sims.nba_teams", "column": "team", "kind": "value", "line": 25}]}
+{"id": "N57", "edges": [{"upstream": "model.sports_sims.nba_reg_season_schedule", "column": "home_team_elo_rating", "kind": "value", "line": 1}, {"upstream": "model.sports_sims.nba_post_season_schedule", "column": "home_team_elo_rating", "kind": "value", "line": 4}]}
+{"id": "N58", "edges": [{"upstream": "model.sports_sims.nba_elo_history", "column": "team1", "kind": "value", "line": 4}, {"upstream": "model.sports_sims.nba_elo_history", "column": "team2", "kind": "value", "line": 7}]}
+{"id": "N59", "edges": [{"upstream": "model.sports_sims.nba_elo_history", "column": "elo1_pre", "kind": "value", "line": 13}, {"upstream": "model.sports_sims.nba_elo_history", "column": "elo2_pre", "kind": "value", "line": 13}, {"upstream": "model.sports_sims.nba_elo_history", "column": "team1", "kind": "condition", "line": 13}, {"upstream": "model.sports_sims.nba_season_teams", "column": "team", "kind": "condition", "line": 13}]}
+{"id": "N60", "edges": [{"upstream": "model.sports_sims.nba_raw_team_ratings", "column": "team", "kind": "value", "line": 1}]}
+{"id": "N61", "edges": [{"upstream": "model.sports_sims.nfl_ratings", "column": "conf", "kind": "value", "line": 15}]}
+{"id": "N62", "edges": [{"upstream": "model.sports_sims.nfl_raw_results", "column": "loser", "kind": "value", "line": 7}]}
+{"id": "N63", "edges": [{"upstream": "model.sports_sims.nfl_raw_schedule", "column": "HomeTm", "kind": "condition", "line": 8}, {"upstream": "model.sports_sims.nfl_raw_results", "column": "winner", "kind": "condition", "line": 8}, {"upstream": "model.sports_sims.nfl_raw_results", "column": "winner_pts", "kind": "value", "line": 8}, {"upstream": "model.sports_sims.nfl_raw_results", "column": "loser_pts", "kind": "value", "line": 8}]}
+{"id": "N64", "edges": [{"upstream": "model.sports_sims.nfl_latest_playoff_results", "column": "include_actuals", "kind": "value", "line": 22}]}
+{"id": "N65", "edges": [{"upstream": "model.sports_sims.nfl_random_num_gen", "column": "scenario_id", "kind": "value", "line": 13}]}
+{"id": "N66", "edges": [{"upstream": "model.sports_sims.nfl_random_num_gen", "column": "scenario_id", "kind": "value", "line": 13}]}
+{"id": "N67", "edges": [{"upstream": "model.sports_sims.nfl_schedules", "column": "week_number", "kind": "value", "line": 15}]}
+{"id": "N68", "edges": [{"upstream": "model.sports_sims.nfl_raw_team_ratings", "column": "team_short", "kind": "value", "line": 5}]}
+{"id": "N69", "edges": [{"upstream": "model.sports_sims.nfl_reg_season_simulator", "column": "winning_team", "kind": "value", "line": 13}]}
+{"id": "N70", "edges": [{"upstream": "model.sports_sims.nfl_ratings", "column": "elo_rating", "kind": "value", "line": 38}]}
+{"id": "N71", "edges": [{"upstream": "model.sports_sims.nfl_raw_schedule", "column": "id", "kind": "value", "line": 2}]}
+{"id": "N72", "edges": [{"upstream": "model.sports_sims.playin_sim_r1", "column": "conf", "kind": "value", "line": 12}]}
+{"id": "N73", "edges": [{"upstream": "model.sports_sims.playin_sim_r1_end", "column": "conf", "kind": "value", "line": 6}]}
+{"id": "N74", "edges": [{"upstream": "model.sports_sims.nba_random_num_gen", "column": "scenario_id", "kind": "value", "line": 7}]}
+{"id": "N75", "edges": [{"upstream": "model.sports_sims.nba_schedules", "column": "series_id", "kind": "value", "line": 9}]}
+{"id": "N76", "edges": []}
+{"id": "N77", "edges": []}
+{"id": "N78", "edges": []}
+{"id": "N79", "edges": [{"upstream": "model.sports_sims.nba_latest_elo", "column": "elo_rating", "kind": "value", "line": 38}]}
+{"id": "N80", "edges": [{"upstream": "model.sports_sims.nba_ratings", "column": "elo_rating", "kind": "value", "line": 3}]}
