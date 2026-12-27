@@ -166,7 +166,8 @@ class SelectKeys:
             grouped = self.grouped(sources, expressions)
             found = set() if grouped is None else {grouped}
         if self.node.args.get("distinct"):
-            found.add(frozenset(sources))
+            # A constant tells no two rows apart, so the other columns are already a key.
+            found.add(frozenset(name for name, item in expressions.items() if not isinstance(item, exp.Literal)))
         if (limit := self.node.args.get("limit")) and limit.expression == exp.Literal.number(1):
             found = {frozenset()}
         return Uniqueness(found, firsts)

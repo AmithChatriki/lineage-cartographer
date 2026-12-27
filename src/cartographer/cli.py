@@ -106,7 +106,8 @@ def show_flags(flags: list[Flag], manifest: Manifest) -> list[str]:
             if flag.rule is rule:
                 causes[flag.cause].append(flag)
         count = sum(map(len, causes.values()))
-        lines.append(f"{rule}: {count}" + (f", from {len(causes)} cause{'' if len(causes) == 1 else 's'}" if len(causes) < count else ""))
+        shared = f", from {len(causes)} cause{'' if len(causes) == 1 else 's'}" if len(causes) < count else ""
+        lines.append(f"{rule}: {count}{shared}")
         for cause, raised in sorted(causes.items(), key=lambda pair: (-len(pair[1]), pair[0])):
             names = sorted({manifest.nodes[flag.model].name for flag in raised})
             where = names[0] if len(names) == 1 else f"{len(raised)} times in {len(names)} models, such as {names[0]}"
