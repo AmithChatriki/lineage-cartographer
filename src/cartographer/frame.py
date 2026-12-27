@@ -4,8 +4,12 @@
 Those lines follow from the parsed query, so they are looked up and not asked of Claude.
 """
 
+from itertools import pairwise
+
 import sqlglot
 from sqlglot import exp
+
+SHORT_GAP = 3
 
 
 def lines_of(part: exp.Expression) -> list[int]:
@@ -41,3 +45,14 @@ def frame(sql: str, dialect: str, cited: tuple[int, ...]) -> set[int]:
             if isinstance(output, exp.Alias) and min(lines_of(output)) <= line <= max(lines_of(output)):
                 added.update(lines_of(output.args["alias"]))
     return added
+
+
+def with_short_gaps(sql: str, shown: set[int]) -> set[int]:
+    """Fills in up to three lines left out between two shown ones, such as a `union` or the rest of a list."""
+    text = sql.splitlines()
+    filled = set(shown)
+    for first, second in pairwise(sorted(shown)):
+        between = [number for number in range(first + 1, second) if text[number - 1].strip()]
+        if len(between) <= SHORT_GAP:
+            filled.update(between)
+    return filled

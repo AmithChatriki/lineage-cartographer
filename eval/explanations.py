@@ -1,12 +1,12 @@
 """Has Claude explain the 40 items, then checks every claim. The first three commands spend money.
 
-Usage: python eval/explanations.py judge       asks the judge about 136 claims that a second reader has read
+Usage: python eval/explanations.py judge       asks the judge about 296 claims that a second reader has read
        python eval/explanations.py dev         explains the 20 development items twice
        python eval/explanations.py held-out    explains the 20 held-out items three times, once only
        python eval/explanations.py cost        says what the two would cost, without calling Claude
        python eval/explanations.py report SPLIT
-       python eval/explanations.py sample      writes 60 claims for a second reader
-       python eval/explanations.py agreement   compares that reader with the judge
+       python eval/explanations.py sample      writes 90 claims for a second reader, 60 of them shown to the user
+       python eval/explanations.py agreement   says how many of the 60 that reader supports
 
 Calls use the credentials that the Anthropic library finds, and stop before the
 total in .cartographer-spend.jsonl can pass $1.
@@ -15,15 +15,15 @@ total in .cartographer-spend.jsonl can pass $1.
 import json
 import random
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict
 from datetime import date
 from pathlib import Path
 
 from cartographer.budget import Budget, LimitReached, cost
-from cartographer.explain import (
-    MODEL, Claim, NoAnswer, connect, explain, framed, judging_request, most_cost, verdict, writing_request,
-)
-from cartographer.grounding import problems
+from cartographer.check import Checked, check, judge, judging_request
+from cartographer.explain import Claim, MODEL, NoAnswer, connect, explain, framed, most_cost, writing_request
 from cartographer.manifest import load
 from cartographer.project import trace_project
 
@@ -35,6 +35,8 @@ READER = ROOT / "eval" / "labels" / "claims_to_read.jsonl"
 READ = ROOT / "eval" / "labels" / "claims_read.jsonl"
 RUNS = {"dev": 2, "held-out": 3}
 BROKEN = 30
+# How many claims the second reader gets: shown ones, and others mixed in so that a yes is not a safe guess.
+SHOWN, OTHERS = 60, 30
 
 
 def read_jsonl(path: Path) -> list[dict]:
@@ -79,12 +81,17 @@ def break_claims(claims: list[tuple[dict, Claim]], projects: Projects) -> list[t
     return broken
 
 
-def judge(client, budget: Budget, item: dict, claim: Claim, projects: Projects) -> dict:
-    node, column, manifest, model = projects.of(item)
-    found = problems(claim, node, column, manifest, model)
-    # A claim that cites nothing has nothing to be judged against.
-    judged = verdict(client, budget, claim, node.sql.splitlines()) if claim.lines else {"supported": False}
-    return {"text": claim.text, "lines": claim.lines, "frame": claim.frame, "problems": found, **judged}
+def as_record(found: Checked) -> dict:
+    record = asdict(found)
+    return {**record.pop("claim"), **record}
+
+
+def claim_of(record: dict) -> Claim:
+    return Claim(record["text"], tuple(record["lines"]), tuple(record["frame"]))
+
+
+def holds(record: dict) -> bool:
+    return record["supported"] and not record["problems"]
 
 
 def judge_against_reader(client, budget: Budget, projects: Projects) -> str:
@@ -92,14 +99,11 @@ def judge_against_reader(client, budget: Budget, projects: Projects) -> str:
     items = {item["id"]: item for item in read_jsonl(ITEMS)}
     read = read_jsonl(DEV_READ)
 
-    def ruled(row: dict) -> dict:
-        claim = Claim(row["claim"], tuple(row["lines"]), tuple(row["frame"]))
-        return verdict(client, budget, claim, projects.of(items[row["id"]])[0].sql.splitlines())
-
     with ThreadPoolExecutor(4) as pool:
-        verdicts = list(pool.map(ruled, read))
-    apart = [{**row, "judge": found["supported"], "why": found["why"]}
-             for row, found in zip(read, verdicts) if found["supported"] != row["supported"]]
+        verdicts = list(pool.map(
+            lambda row: judge(client, budget, claim_of(row), projects.of(items[row["id"]])[0]), read))
+    apart = [{**row, "judge": supported, "why": why}
+             for row, (supported, why, _) in zip(read, verdicts) if supported != row["supported"]]
     (RESULTS / "judge_dev.json").write_text(json.dumps(apart, indent=1) + "\n")
     strict = sum(row["supported"] for row in apart)
     return (f"The judge and the reader agree on {share(len(read) - len(apart), len(read))}. "
@@ -112,22 +116,32 @@ def run(split: str, client, budget: Budget, projects: Projects) -> dict:
     def one(job: tuple[dict, int]) -> dict:
         item, number = job
         record = {"id": item["id"], "run": number}
+        began = time.monotonic()
         try:
             written = explain(client, budget, *projects.of(item))
-            claims = [judge(client, budget, item, claim, projects) for claim in written.claims]
+            checked = check(client, budget, written.claims, *projects.of(item))
         except (NoAnswer, LimitReached) as reason:
             return {**record, "failed": str(reason)}
-        return {**record, "cost": written.cost, "seconds": round(written.seconds, 2), "claims": claims}
+        return {**record, "cost": written.cost + sum(found.cost for found in checked),
+                "seconds": round(time.monotonic() - began, 2), "claims": [as_record(found) for found in checked]}
 
-    with ThreadPoolExecutor(4) as pool:
+    def catch(case: tuple[dict, Claim, str]) -> list[dict]:
+        item, claim, how = case
+        try:
+            [found] = check(client, budget, [claim], *projects.of(item))
+        except (NoAnswer, LimitReached) as reason:
+            # The explanations are paid for by now, so one lost case must not lose them.
+            print(f"A broken claim was not checked: {reason}", file=sys.stderr)
+            return []
+        return [{"id": item["id"], "how": how, **as_record(found)}]
+
+    # Two at a time, because each asks about four claims at once.
+    with ThreadPoolExecutor(2) as pool:
         records = list(pool.map(one, [(item, number) for number in range(RUNS[split]) for item in items]))
         by_id = {item["id"]: item for item in items}
-        sound = [(by_id[record["id"]], Claim(claim["text"], tuple(claim["lines"]), tuple(claim["frame"])))
-                 for record in records for claim in record.get("claims", [])
-                 if claim["supported"] and not claim["problems"]]
-        broken = break_claims(sound, projects)
-        judged = pool.map(lambda case: judge(client, budget, case[0], case[1], projects), broken)
-        tested = [{"id": item["id"], "how": how, **result} for (item, _, how), result in zip(broken, judged)]
+        sound = [(by_id[record["id"]], claim_of(claim))
+                 for record in records for claim in record.get("claims", []) if holds(claim)]
+        tested = [case for found in pool.map(catch, break_claims(sound, projects)) for case in found]
     return {"model": MODEL, "date": date.today().isoformat(), "explanations": records, "broken": tested}
 
 
@@ -139,27 +153,25 @@ def report(split: str, results: dict) -> str:
     facts = {item["id"]: item["facts"] for item in read_jsonl(ITEMS)}
     written = [record for record in results["explanations"] if "claims" in record]
     claims = [claim for record in written for claim in record["claims"]]
-    clean = [r for r in written if all(c["supported"] and not c["problems"] for c in r["claims"])]
     present = wanted = 0
     for record in written:
-        cited = {line for claim in record["claims"] if claim["supported"] for line in claim["lines"]}
+        cited = {line for claim in record["claims"] if holds(claim) for line in claim["lines"]}
         wanted += len(facts[record["id"]])
         present += sum(bool(cited & set(fact["lines"])) for fact in facts[record["id"]])
     invented = sum("no link leads to" in problem for claim in claims for problem in claim["problems"])
-    caught = [case for case in results["broken"] if case["problems"] or not case["supported"]]
     seconds = sorted(record["seconds"] for record in written)
-    spent = sum(record["cost"] for record in written)
     return "\n".join([
         f"{split}, {results['model']}, {results['date']}",
         f"Explanations written: {share(len(written), len(results['explanations']))}",
-        f"Claims supported, by the judge: {share(sum(c['supported'] for c in claims), len(claims))}",
-        f"Claims that pass every rule: {share(sum(not c['problems'] for c in claims), len(claims))}",
+        f"Claims the judge supports: {share(sum(claim['supported'] for claim in claims), len(claims))}",
+        f"Claims that pass every rule: {share(sum(not claim['problems'] for claim in claims), len(claims))}",
+        f"Claims shown, because they pass both: {share(sum(map(holds, claims)), len(claims))}",
         f"Claims naming an upstream column the graph lacks: {invented}",
-        f"Required facts present: {share(present, wanted)}",
-        f"Broken claims caught: {share(len(caught), len(results['broken']))}",
-        f"Explanations with no fault: {share(len(clean), len(written))}",
-        f"Cost for each of those: ${spent / len(clean):.5f}" if clean else "No explanation passed every check",
-        f"Time to write one: 95% took at most {seconds[int(len(seconds) * 0.95) - 1]} s" if seconds else "",
+        f"Required facts present in what is shown: {share(present, wanted)}",
+        f"Explanations with fewer than two claims left: {sum(sum(map(holds, r['claims'])) < 2 for r in written)}",
+        f"Broken claims caught: {share(sum(not holds(case) for case in results['broken']), len(results['broken']))}",
+        f"Cost of one, checks included: ${sum(record['cost'] for record in written) / max(1, len(written)):.5f}",
+        f"Time for one: 95% took at most {seconds[int(len(seconds) * 0.95) - 1]} s" if seconds else "",
     ])
 
 
@@ -169,7 +181,7 @@ def expected_cost(projects: Projects) -> str:
     for item in read_jsonl(ITEMS):
         runs = RUNS[item["split"]]
         writing = writing_request(*projects.of(item))
-        judging = judging_request(Claim("x" * 150, (1, 2, 3, 4, 5)), projects.of(item)[0].sql.splitlines())
+        judging = judging_request(Claim("x" * 150, tuple(range(1, 9))), projects.of(item)[0])
         for request, calls in ((writing, runs), (judging, 4 * runs)):
             likely += calls * cost(len(json.dumps(request)) // 3, 600)
             worst += calls * most_cost(request)
@@ -180,25 +192,29 @@ def expected_cost(projects: Projects) -> str:
 
 
 def sample(results: dict) -> None:
-    """Sixty claims with their lines and no verdict, for a reader who has not seen the judge's."""
+    """The claims to read, with their lines and nothing to say which of them were shown."""
     projects, items = Projects(), {item["id"]: item for item in read_jsonl(ITEMS)}
     claims = [(record["id"], claim) for record in results["explanations"] for claim in record.get("claims", [])]
     claims += [(case["id"], case) for case in results["broken"]]
+    chosen = random.Random(7)
+    picked = chosen.sample([case for case in claims if holds(case[1])], SHOWN)
+    picked += chosen.sample([case for case in claims if not holds(case[1])], OTHERS)
     with READER.open("w") as out:
-        for number, (id, claim) in enumerate(random.Random(7).sample(claims, 60), 1):
+        for number, (id, claim) in enumerate(chosen.sample(picked, len(picked)), 1):
             sql = projects.of(items[id])[0].sql.splitlines()
-            shown = {line: sql[line - 1] for line in sorted({*claim["lines"], *claim["frame"]})}
+            shown = {line: sql[line - 1] for line in claim_of(claim).shown}
             out.write(json.dumps({"id": f"C{number:02}", "claim": claim["text"], "lines": shown}) + "\n")
 
 
 def agreement(results: dict) -> str:
     claims = [claim for record in results["explanations"] for claim in record.get("claims", [])] + results["broken"]
-    verdicts = {(claim["text"], *sorted({*claim["lines"], *claim["frame"]})): claim["supported"] for claim in claims}
-    given = {row["id"]: (row["claim"], *map(int, row["lines"])) for row in read_jsonl(READER)}
+    checked = {(claim["text"], *claim_of(claim).shown): claim for claim in claims}
     answers = {row["id"]: row["supported"] for row in read_jsonl(READ)}
-    same = [id for id, key in given.items() if verdicts[key] == answers[id]]
-    apart = sorted(set(given) - set(same))
-    return f"The reader and the judge agree on {share(len(same), len(given))}. Apart on: {', '.join(apart) or 'none'}"
+    read = [(checked[(row["claim"], *map(int, row["lines"]))], answers[row["id"]]) for row in read_jsonl(READER)]
+    shown = [answer for claim, answer in read if holds(claim)]
+    same = sum(claim["supported"] == answer for claim, answer in read)
+    return (f"Of the claims shown to the user, the reader supports {share(sum(shown), len(shown))}\n"
+            f"The reader and the judge agree on {share(same, len(read))}")
 
 
 def main() -> int:

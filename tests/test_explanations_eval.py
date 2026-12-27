@@ -4,7 +4,7 @@ import json
 from types import SimpleNamespace as Given
 
 import pytest
-from explanations import ITEMS, Projects, judge_against_reader, read_jsonl, report, run
+from explanations import ITEMS, Projects, agreement, judge_against_reader, read_jsonl, report, run, sample
 
 from cartographer.budget import Budget
 
@@ -23,7 +23,7 @@ class Client:
     @staticmethod
     def create(**request) -> Given:
         given = request["messages"][0]["content"]
-        if given.startswith("Statement:"):
+        if given.startswith("The query builds"):
             answer = {"why": "", "supported": True}
         else:
             sql, _, links = given.partition("Resolved links:\n")
@@ -45,13 +45,30 @@ def test_a_run_is_scored_and_priced(projects, tmp_path):
     results = json.loads(json.dumps(run("dev", Client(), budget, projects)))
     shown = report("dev", results)
     assert "Explanations written: 40 of 40 (100%)" in shown
-    assert "Claims supported, by the judge: 40 of 40 (100%)" in shown
-    assert "Required facts present: 110 of 110 (100%)" in shown
+    assert "Claims shown, because they pass both: 40 of 40 (100%)" in shown
+    assert "Required facts present in what is shown: 110 of 110 (100%)" in shown
     assert budget.spent == pytest.approx((80 + len(results["broken"])) * 0.00015)
 
 
 def test_the_judge_is_held_against_the_second_reader(projects, tmp_path, monkeypatch):
     monkeypatch.setattr("explanations.RESULTS", tmp_path)
     said = judge_against_reader(Client(), Budget(tmp_path / "log"), projects)
-    assert "agree on 121 of 136" in said and "alone accepts 15" in said
-    assert len(json.loads((tmp_path / "judge_dev.json").read_text())) == 15
+    assert "agree on 258 of 296" in said and "alone accepts 38" in said
+    assert len(json.loads((tmp_path / "judge_dev.json").read_text())) == 38
+
+
+def test_the_reader_gets_no_hint_and_its_answers_are_matched_back(projects, tmp_path, monkeypatch):
+    monkeypatch.setattr("explanations.READER", tmp_path / "to_read")
+    monkeypatch.setattr("explanations.READ", tmp_path / "read")
+    claims = [{"text": f"Claim {number}.", "lines": [3 + number % 3], "frame": [], "problems": [], "why": "",
+               "supported": number < 70, "cost": 0} for number in range(110)]
+    results = {"explanations": [{"id": "E11", "claims": claims}], "broken": []}
+    sample(results)
+    given = read_jsonl(tmp_path / "to_read")
+    assert len(given) == 90 and all(set(row) == {"id", "claim", "lines"} for row in given)
+    (tmp_path / "read").write_text("".join(
+        json.dumps({"id": row["id"], "supported": int(row["claim"][6:-1]) < 100}) + "\n" for row in given))
+    said = agreement(results)
+    assert "the reader supports 60 of 60 (100%)" in said
+    apart = sum(70 <= int(row["claim"][6:-1]) < 100 for row in given)
+    assert f"agree on {90 - apart} of 90" in said

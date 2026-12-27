@@ -7,7 +7,8 @@ import pytest
 from conftest import RAW, manifest, model, table
 
 from cartographer.budget import Budget, LimitReached, cost
-from cartographer.explain import Claim, NoAnswer, ask, explain, most_cost, verdict, writing_request
+from cartographer.check import check, judge
+from cartographer.explain import Claim, NoAnswer, ask, explain, most_cost, writing_request
 from cartographer.grounding import problems
 from cartographer.manifest import read
 from cartographer.project import trace_project
@@ -55,7 +56,7 @@ def test_claude_sees_numbered_lines_and_the_resolved_links(shop):
 def test_a_fact_keeps_the_lines_that_exist_and_gets_the_line_of_its_table(shop, tmp_path):
     facts = {"facts": [{"lines": [5, 2, 99], "fact": " Only paid orders are kept. "}, {"lines": [99], "fact": "No."}]}
     answer = explain(Client(text(json.dumps(facts))), Budget(tmp_path / "log"), *shop)
-    assert answer.claims == [Claim("Only paid orders are kept.", (5,), (3,)), Claim("No.", ())]
+    assert answer.claims == [Claim("Only paid orders are kept.", (5,), (3, 4)), Claim("No.", ())]
 
 
 @pytest.mark.parametrize("claim, expected", [
@@ -71,12 +72,24 @@ def test_names_have_to_be_in_the_cited_lines_or_the_links(shop, claim, expected)
     assert problems(claim, *shop) == expected
 
 
-def test_the_judge_sees_only_the_claim_and_its_lines(tmp_path):
+def test_the_judge_sees_only_the_claim_and_its_lines(shop, tmp_path):
     client = Client(text(json.dumps({"why": "No.", "supported": False})))
-    judged = verdict(client, Budget(tmp_path / "log"), Claim("It is paid.", (5,), (3,)), SQL.splitlines())
-    assert judged == {"why": "No.", "supported": False}
+    assert judge(client, Budget(tmp_path / "log"), Claim("It is paid.", (5,), (3,)), shop[0])[:2] == (False, "No.")
     assert client.asked[0]["messages"][0]["content"] == (
-        "Statement:\nIt is paid.\n\nLines:\n3: from \"db\".\"raw\".\"orders\" as o\n...\n5: where o.status = 'paid'")
+        "The query builds `payments`.\n\nStatement:\nIt is paid.\n\n"
+        "Lines:\n3: from \"db\".\"raw\".\"orders\" as o\n...\n5: where o.status = 'paid'")
+
+
+@pytest.mark.parametrize("claim, supported, held, calls", [
+    (Claim("Only `paid` orders are kept.", (5,)), True, True, 1),
+    (Claim("Only `paid` orders are kept.", (5,)), False, False, 1),
+    (Claim("It uses `placed_at`.", (5,)), True, False, 1),
+    (Claim("It cites nothing.", ()), True, False, 0),
+])
+def test_a_claim_is_shown_only_if_it_passes_both_checks(shop, tmp_path, claim, supported, held, calls):
+    client = Client(text(json.dumps({"why": "", "supported": supported})))
+    [found] = check(client, Budget(tmp_path / "log"), [claim], *shop)
+    assert found.holds is held and len(client.asked) == calls
 
 
 def test_spending_stops_before_the_limit_and_is_remembered(tmp_path):

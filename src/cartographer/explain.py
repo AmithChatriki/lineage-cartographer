@@ -12,7 +12,7 @@ from typing import Any
 
 from cartographer.budget import Budget, cost
 from cartographer.edges import Kind
-from cartographer.frame import frame
+from cartographer.frame import frame, with_short_gaps
 from cartographer.manifest import Manifest, Node
 from cartographer.project import TracedModel
 
@@ -29,7 +29,8 @@ not follow it.
 
 State two to six facts, in this order:
 1. For a column, where its value comes from. For a model, which tables its rows come from.
-2. How the value is worked out, or what a row stands for, if the SQL shows it.
+2. How the value is worked out. Say what one row stands for only from a `distinct` or `group by`, \
+and cite its columns too.
 3. Which rows are kept: one fact for each `where` and each inner join. Give these for a column too, \
 since they decide which of its values are left.
 
@@ -60,25 +61,6 @@ FACTS = {
     "additionalProperties": False,
 }
 
-JUDGE = """You check whether lines of SQL support a statement about them.
-
-You see one statement and some lines of one query, in order, with their numbers. "..." marks lines \
-that are left out. Read the lines as the SQL they come from, as a careful analyst would.
-
-The statement is supported if the lines show everything it says. Harmless rewording is fine.
-
-It is not supported if any part of it is wrong, or says something that these lines do not show, \
-however likely it is. Judge what the statement says, and nothing more: do not turn it down only \
-because a line that is left out could hold something else."""
-
-VERDICT = {
-    "type": "object",
-    "properties": {"why": {"type": "string"}, "supported": {"type": "boolean"}},
-    "required": ["why", "supported"],
-    "additionalProperties": False,
-}
-
-
 class NoAnswer(Exception):
     """Claude did not give a full answer, with the reason."""
 
@@ -88,7 +70,7 @@ class Claim:
     text: str
     # The lines of the compiled SQL that Claude cites, counted from 1.
     lines: tuple[int, ...]
-    # The lines that name their tables and query step. These are looked up, not cited by Claude.
+    # Lines shown with them, such as the one that names a table. These are looked up, not cited by Claude.
     frame: tuple[int, ...] = ()
 
     @property
@@ -136,26 +118,9 @@ def writing_request(node: Node, column: str | None, manifest: Manifest, model: T
     }
 
 
-def judging_request(claim: Claim, sql: list[str]) -> dict:
-    shown, last = [], None
-    for number in claim.shown:
-        if last and number > last + 1:
-            shown.append("...")
-        shown.append(f"{number}: {sql[number - 1]}")
-        last = number
-    lines = "\n".join(shown)
-    return {
-        "model": MODEL,
-        "max_tokens": MOST_OUTPUT,
-        "output_config": {"effort": "low", "format": {"type": "json_schema", "schema": VERDICT}},
-        "system": JUDGE,
-        "messages": [{"role": "user", "content": f"Statement:\n{claim.text}\n\nLines:\n{lines}"}],
-    }
-
-
 def framed(text: str, lines: set[int], node: Node, manifest: Manifest) -> Claim:
-    cited = tuple(sorted(lines))
-    return Claim(text, cited, tuple(sorted(frame(node.sql, manifest.dialect, cited) - lines)))
+    shown = with_short_gaps(node.sql, lines | frame(node.sql, manifest.dialect, tuple(lines)))
+    return Claim(text, tuple(sorted(lines)), tuple(sorted(shown - lines)))
 
 
 def read_facts(facts: list[dict], node: Node, manifest: Manifest) -> list[Claim]:
@@ -215,8 +180,3 @@ def explain(client: Any, budget: Budget, node: Node, column: str | None, manifes
     message = ask(client, budget, request)
     return Explanation(
         read_facts(data(message)["facts"], node, manifest), spent_on(message), time.monotonic() - began)
-
-
-def verdict(client: Any, budget: Budget, claim: Claim, sql: list[str]) -> dict:
-    """Whether the lines support the claim, and the judge's reason."""
-    return data(ask(client, budget, judging_request(claim, sql)))
