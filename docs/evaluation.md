@@ -20,7 +20,7 @@ The unit is one output column of one model, labeled with every direct upstream c
 
 A column that fits several segments goes to the one lowest in the table.
 
-Labels are written from the compiled SQL and committed before the parser exists. Claude drafts them, and Amit Chatriki labels 50 of the 240 without seeing the drafts. The agreement between the two is reported, and every disagreement is settled by reading the SQL.
+Labels are written from the compiled SQL before the parser exists, by the rules in [labeling.md](labeling.md), and a fingerprint of the drafts is committed first. Claude drafts them, and Amit Chatriki labels 50 of the 240 without seeing the drafts. The agreement between the two is reported, and every disagreement is settled by reading the SQL.
 
 | Metric | Pass mark on held-out |
 |---|---|
