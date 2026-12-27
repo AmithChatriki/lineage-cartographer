@@ -129,12 +129,25 @@ def test_an_unnested_list_comes_from_its_column(trace):
 
 def test_names_match_whatever_their_case(trace):
     m = trace('select O.AMOUNT as Total from "db"."raw"."orders" as o')
-    assert m["total"] == {"value orders.amount"}
+    assert m["Total"] == {"value orders.amount"}
 
 
 def test_each_edge_carries_the_line_that_reads_the_table(trace):
     m = trace(f"with o as (\n  select *\n  {ORDERS}\n)\nselect\n  amount\nfrom o")
     assert [edge.line for edge in m.model.columns["amount"].edges] == [2]
+
+
+def test_a_repeated_output_name_is_numbered_as_duckdb_does(trace):
+    m = trace(f"select *, amount * 2 as amount from (select id, amount {ORDERS}) as o")
+    assert m.columns == ["id", "amount", "amount_1"]
+    m = trace(f"select * {ORDERS} as o join {PEOPLE} as p on o.person_id = p.id")
+    assert m["id_1"] == {"value people.id"}
+
+
+def test_a_series_of_numbers_has_no_upstream(trace):
+    m = trace("select i.generate_series as n, r.k from generate_series(1, 10) as i, range(3) as r(k)")
+    assert m["n"] == m["k"] == set()
+    assert m.model.columns["n"].status is m.model.columns["k"].status is Status.RESOLVED
 
 
 # What cannot be told is said, never dropped.
@@ -150,6 +163,27 @@ def test_an_undeclared_table_is_the_likely_owner_of_a_name_no_table_lists(trace)
     m = trace(f"select city from {LOOSE} as l join {PEOPLE} as p on l.id = p.id")
     assert m["city"] == {"value loose.city"}
     assert m.model.columns["city"].status is Status.PARTIAL
+
+
+def test_a_star_leads_on_to_the_only_table_an_unlisted_column_can_come_from(trace):
+    m = trace(f"with a as (select *, 1 as one from {LOOSE}) select a.city from a")
+    assert m["city"] == {"value loose.city"}
+    assert m.model.columns["city"].status is Status.RESOLVED
+    both = trace(f"with a as (select * from {LOOSE}, {LOOSE} as other) select a.city from a")
+    assert both.model.columns["city"].status is Status.UNRESOLVED
+
+
+def test_an_unlisted_column_can_be_asked_for_but_is_never_called_complete(trace):
+    found = trace(f"select * from {LOOSE}").model.column("City")
+    assert [edge.column for edge in found.edges] == ["City"]
+    assert found.status is Status.PARTIAL
+    assert trace(f"select id from {PEOPLE}").model.column("city").status is Status.UNRESOLVED
+
+
+def test_an_alias_is_only_the_likely_meaning_when_a_table_may_have_the_name(trace):
+    m = trace(f"select a.x + 1 as score, score * 2 as twice from {LOOSE} as a")
+    assert m["twice"] == {"value loose.x"}
+    assert m.model.columns["twice"].status is Status.PARTIAL
 
 
 def test_a_declared_column_list_is_not_taken_to_be_complete(trace):

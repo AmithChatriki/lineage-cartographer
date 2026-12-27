@@ -2,7 +2,7 @@
 
 Three labeled sets, one for each claim the project makes. Results are reported by segment. Pass marks apply to held-out items only and were set on 2026-12-26, before anything was measured.
 
-## 1. Lineage accuracy: 215 output columns and 25 models
+## 1. Lineage accuracy: 255 output columns and 25 models
 
 The unit is one output column of one model, labeled with every direct upstream column, the kind of edge and the line of compiled SQL that shows it. Columns are drawn at random within each segment, with a fixed seed.
 
@@ -16,7 +16,8 @@ The unit is one output column of one model, labeled with every direct upstream c
 | Union | Columns matched by position across branches | 10 | 15 |
 | Star | Reached through `select *` in at least one step | 10 | 15 |
 | Row edges | Joins, filters and grouping, labeled per model | 10 | 15 |
-| Transfer | nba-monte-carlo, all shapes mixed, never used for tuning | 0 | 40 |
+| Transfer | nba-monte-carlo, all shapes mixed. Scored before any tuning on it, then used as dev | 0 | 40 |
+| Second transfer | Fresh columns of nba-monte-carlo, drawn before the tracer was changed | 0 | 40 |
 
 A column that fits several segments goes to the one lowest in the table.
 

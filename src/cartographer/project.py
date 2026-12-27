@@ -4,11 +4,12 @@ from dataclasses import dataclass, field
 
 import sqlglot
 from sqlglot import exp
+from sqlglot.dialects.dialect import Dialect
 from sqlglot.errors import SqlglotError
 
-from cartographer.edges import NOTHING, Trace, gap
+from cartographer.edges import NOTHING, Trace, gap, merge
 from cartographer.manifest import Manifest, Node
-from cartographer.query import INLINED_MODEL, MAYBE_MORE, UNDECLARED, QueryTracer, Table
+from cartographer.query import INLINED_MODEL, MAYBE_MORE, UNDECLARED, UNKNOWN_NAME, QueryTracer, Table
 from cartographer.uniqueness import FanOut, Uniqueness
 
 
@@ -17,10 +18,22 @@ class TracedModel:
     id: str
     columns: dict[str, Trace] = field(default_factory=dict)
     rows: Trace = NOTHING
-    # Why there may be output columns that are not listed.
+    # Why there may be output columns that are not listed, and the one table they must come from.
     incomplete: str | None = None
+    rest: tuple[Table, int] | None = None
     unique: Uniqueness = field(default_factory=Uniqueness)
     fan_outs: list[FanOut] = field(default_factory=list)
+
+    def column(self, name: str) -> Trace:
+        """The trace of a column by its name in any letter case, also when it is not listed."""
+        for column, trace in self.columns.items():
+            if column.lower() == name.lower():
+                return trace
+        if not self.incomplete:
+            return gap(UNKNOWN_NAME)
+        # Nothing shows that the column exists, so what is found is never called complete.
+        found = self.rest[0].read(name, self.rest[1]) if self.rest else NOTHING
+        return merge([found, gap(self.incomplete)])
 
 
 def trace_project(manifest: Manifest) -> dict[str, TracedModel]:
@@ -29,9 +42,11 @@ def trace_project(manifest: Manifest) -> dict[str, TracedModel]:
     traced: dict[str, TracedModel] = {}
 
     def publish(node: Node, columns: list[str], incomplete: str | None, unique: Uniqueness) -> None:
-        tested = {test.unique for test in manifest.tests if test.node == node.id and test.unique}
+        written = {compared(column, manifest.dialect): column for column in columns}
+        tested = {frozenset(compared(column, manifest.dialect) for column in test.unique)
+                  for test in manifest.tests if test.node == node.id and test.unique}
         unique = Uniqueness(unique.keys | tested, unique.firsts)
-        table = Table(dict.fromkeys(columns, NOTHING), node=node.id, incomplete=incomplete, unique=unique)
+        table = Table(dict.fromkeys(written, NOTHING), written, node.id, incomplete, unique=unique)
         if node.ephemeral:
             inlined[INLINED_MODEL + node.name] = table
         elif node.relation:
@@ -64,7 +79,14 @@ def trace_model(node: Node, dialect: str, tables: dict, inlined: dict) -> Traced
 
     tracer = QueryTracer(dialect, tables, inlined)
     result, rows = tracer.trace(tree)
-    return TracedModel(node.id, result.columns, rows, result.incomplete, result.unique, tracer.fan_outs)
+    columns = {result.written.get(name, name): trace for name, trace in result.columns.items()}
+    return TracedModel(
+        node.id, columns, rows, result.incomplete, result.rest, result.unique, tracer.fan_outs)
+
+
+def compared(column: str, dialect: str) -> str:
+    """A column name as the warehouse compares it, which in DuckDB ignores letter case."""
+    return Dialect.get_or_raise(dialect).normalize_identifier(exp.to_identifier(column)).name
 
 
 def relation_key(relation: str, dialect: str) -> tuple[str, ...]:

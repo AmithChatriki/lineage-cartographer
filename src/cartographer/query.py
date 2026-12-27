@@ -39,17 +39,35 @@ class Table:
     """Something a query can select from: an upstream table, or the result of a query."""
 
     columns: dict[str, Trace] = field(default_factory=dict)
+    # Columns are looked up by the name as the warehouse compares it. This is how it was written.
+    written: dict[str, str] = field(default_factory=dict)
     # Set when this is an upstream table, whose columns are where tracing stops.
     node: str | None = None
     # Why there may be more columns than the ones listed.
     incomplete: str | None = None
+    # The one table that any unlisted column must come from, and the line of the star that brings it.
+    rest: "tuple[Table, int] | None" = None
     unique: Uniqueness = field(default_factory=Uniqueness)
+
+    def add(self, name: str, written: str, trace: Trace) -> str:
+        """Adds an output column, and returns its name. DuckDB numbers a repeated one: `id`, `id_1`."""
+        number = 0
+        unique = name
+        while unique in self.columns:
+            number += 1
+            unique = f"{name}_{number}"
+        self.columns[unique] = trace
+        self.written[unique] = f"{written}_{number}" if number else written
+        return unique
 
     def read(self, column: str, line: int) -> Trace:
         if self.node:
-            return Trace(frozenset([Edge(self.node, column, Kind.VALUE, line)]))
+            return Trace(frozenset([Edge(self.node, self.written.get(column, column), Kind.VALUE, line)]))
         if column in self.columns:
             return self.columns[column]
+        if self.rest:
+            table, star_line = self.rest
+            return table.read(column, star_line)
         return gap(self.incomplete or UNKNOWN_NAME)
 
 
@@ -124,8 +142,9 @@ class QueryTracer:
         if not names:
             return table
         columns = list(table.columns.values())
+        written = {self.name(column): column.name for column in node.args["alias"].args["columns"]}
         return Table(dict(zip(names, columns)) | dict(list(table.columns.items())[len(names):]),
-                     incomplete=table.incomplete)
+                     table.written | written, incomplete=table.incomplete)
 
     def union(self, node: exp.SetOperation, scope: Scope) -> Table:
         left, right = self.query(node.left, scope), self.query(node.right, scope)
@@ -139,7 +158,8 @@ class QueryTracer:
         else:
             pairs = dict(zip(left.columns, zip(left.columns.values(), right.columns.values())))
         unique = Uniqueness({frozenset(pairs)} if node.args.get("distinct") else set())
-        return Table({name: merge(pair) for name, pair in pairs.items()}, incomplete=incomplete, unique=unique)
+        return Table({name: merge(pair) for name, pair in pairs.items()}, right.written | left.written,
+                     incomplete=incomplete, unique=unique)
 
     def select(self, node: exp.Select, scope: Scope) -> Table:
         for item in [node.args.get("from_"), *node.args.get("joins", []), *node.args.get("laterals", [])]:
@@ -159,16 +179,20 @@ class QueryTracer:
                     expressions[name] = exp.column(name)
                 continue
             if item.find(exp.Columns):
-                result.incomplete = DATA_DEPENDENT
+                result.incomplete, result.rest = DATA_DEPENDENT, None
                 continue
             trace = self.value(item.unalias(), scope)
             name = self.name(item.args["alias"]) if item.args.get("alias") else (
                 self.name(item.this) if isinstance(item, exp.Column) else item.output_name or f"_{position}"
             )
-            result.columns[name] = trace
-            expressions[name] = item.unalias()
-            sources[name] = self.owner(item.unalias(), scope)
+            source = self.owner(item.unalias(), scope)
+            written = item.output_name or name
+            if source and not item.args.get("alias"):
+                written = scope.tables[source[0]].written.get(name, written)
             scope.aliases.setdefault(name, trace)
+            name = result.add(name, written, trace)
+            expressions[name] = item.unalias()
+            sources[name] = source
 
         for clause in ("where", "having", "qualify"):
             self.choose_rows(node.args.get(clause), scope)
@@ -224,6 +248,10 @@ class QueryTracer:
             names = [self.name(column) for column in body.args["alias"].args.get("columns") or []]
             items = merge(self.value(item, scope) for item in body.expressions)
             return Table(dict.fromkeys(names, items), incomplete=None if names else DATA_DEPENDENT)
+        if isinstance(body.this, exp.GenerateSeries):
+            name = "range" if body.this.args.get("is_end_exclusive") else "generate_series"
+            bounds = merge(self.value(bound, scope) for bound in body.this.iter_expressions())
+            return self.rename(Table({name: bounds}, {name: name}), body)
         if isinstance(body, exp.Table) and isinstance(body.this, exp.Identifier):
             if not body.db and self.name(body.this) in scope.queries:
                 return scope.queries[self.name(body.this)]
@@ -240,17 +268,22 @@ class QueryTracer:
         excluded = {self.name(column.this if isinstance(column, exp.Column) else column)
                     for column in star.args.get("except_") or []}
         replaced = {self.name(alias.args["alias"]): alias.this for alias in star.args.get("replace") or []}
-        renamed = {self.name(alias.this.this): self.name(alias.args["alias"])
-                   for alias in star.args.get("rename") or []}
-        for key, table in scope.tables.items():
-            if only and key != only:
-                continue
+        renamed = {self.name(alias.this.this): alias.args["alias"] for alias in star.args.get("rename") or []}
+        starred = [(key, table) for key, table in scope.tables.items() if not only or key == only]
+        unlisted = [table for _, table in starred if table.incomplete]
+        if len(unlisted) == 1 and not result.incomplete:
+            result.rest = (unlisted[0], line)
+        elif unlisted:
+            result.rest = None
+        for key, table in starred:
             for name in table.columns:
-                if name in excluded or name in result.columns:
+                if name in excluded or (name in scope.shared and name in result.columns):
                     continue
                 trace = self.value(replaced[name], scope) if name in replaced else table.read(name, line)
-                output = renamed.get(name, name)
-                result.columns[output] = trace
+                if name in renamed:
+                    output = result.add(self.name(renamed[name]), renamed[name].name, trace)
+                else:
+                    output = result.add(name, table.written.get(name, name), trace)
                 copies[output] = None if name in replaced else (key, name)
             result.incomplete = result.incomplete or table.incomplete
         return copies
@@ -343,12 +376,16 @@ class QueryTracer:
         # others may still have it, and then the answer is given but not called complete.
         undeclared = [table for table in scope.tables.values() if table.incomplete not in (None, MAYBE_MORE)]
         others = [table for table in scope.tables.values() if table.incomplete == MAYBE_MORE]
+        alias = scope.aliases.get(name)
+        if undeclared and alias and not any(edge.column == name for edge in alias.edges):
+            # The alias is the likelier meaning, but a column of that name would win over it.
+            return merge([alias, gap(AMBIGUOUS)])
         if len(undeclared) == 1:
             return merge([undeclared[0].read(name, line), gap(AMBIGUOUS) if others else NOTHING])
         if undeclared:
             return gap(AMBIGUOUS)
-        if name in scope.aliases:
-            return scope.aliases[name]
+        if alias:
+            return alias
         if len(others) == 1:
             return others[0].read(name, line)
         if others:

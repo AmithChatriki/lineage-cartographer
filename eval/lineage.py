@@ -62,17 +62,16 @@ def read_set(project: str, split: str) -> tuple[list[dict], dict[str, list[dict]
 
 def traced(item: dict, models: dict[str, TracedModel]) -> Trace:
     model = models[item["model"]]
-    if item["column"] is None:
-        return model.rows
-    return model.columns.get(item["column"], Trace(gaps=frozenset(["not in the traced output"])))
+    return model.rows if item["column"] is None else model.column(item["column"])
 
 
 def score(items: list[dict], labels: dict[str, list[dict]], models: dict[str, TracedModel]) -> Result:
     result = Result()
     for item in items:
         trace = traced(item, models)
-        found = {(e.upstream, e.column, str(e.kind)) for e in trace.edges}
-        labeled = {(e["upstream"], e["column"], e["kind"]) for e in labels[item["id"]]}
+        # DuckDB ignores letter case in names, so `vistm` and `VisTm` are one column.
+        found = {(e.upstream, e.column.lower(), str(e.kind)) for e in trace.edges}
+        labeled = {(e["upstream"], e["column"].lower(), e["kind"]) for e in labels[item["id"]]}
         for kind in Kind:
             result.by_segment[item["segment"]][kind].add(
                 {link for link in found if link[2] == kind}, {link for link in labeled if link[2] == kind})

@@ -45,4 +45,4 @@ Any later correction goes in as a separate commit, after the original drafts.
 
 ### nba-monte-carlo
 
-Claude labeled these 40 columns alone, with no second reading. The tracer already existed by then, but it had not been run on this project: the labels were written from the SQL and their fingerprint taken first, in `eval/labels/nba_labels.sha256`.
+Claude labeled these 80 columns alone, with no second reading. The tracer already existed by then. The first 40 (N01 to N40) were written from the SQL before it was run on this project. The second 40 were written before it was changed to do better on the first. `eval/labels/nba_labels.sha256` holds the fingerprint of both.
