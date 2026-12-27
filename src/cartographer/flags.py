@@ -43,6 +43,8 @@ class Flag:
     message: str
     column: str | None = None
     line: int | None = None
+    # Flags with the same cause have one fix, such as a uniqueness test on a table that many models join.
+    cause: str = ""
 
 
 @dataclass(frozen=True)
@@ -110,7 +112,7 @@ def personal_in_marts(manifest: Manifest, traced: dict[str, TracedModel], in_mar
         hit = min(hits, key=lambda h: (h.form, h.what, h.origin))
         origin = f"{manifest.nodes[hit.origin[0]].name}.{hit.origin[1]}"
         state = "holds" if hit.form is Form.KEPT else "holds a hash of"
-        yield Flag(Rule.PERSONAL, id, f"{column} {state} {hit.what}, from {origin}", column)
+        yield Flag(Rule.PERSONAL, id, f"{column} {state} {hit.what}, from {origin}", column, cause=f"{id}.{column}")
 
 
 def untested(manifest: Manifest, in_marts: set[str]) -> Iterator[Flag]:
@@ -118,9 +120,10 @@ def untested(manifest: Manifest, in_marts: set[str]) -> Iterator[Flag]:
     unique = {test.node for test in manifest.tests if test.unique}
     for model in manifest.models():
         if model.id not in tested:
-            yield Flag(Rule.UNTESTED, model.id, "has no tests")
+            yield Flag(Rule.UNTESTED, model.id, "has no tests", cause=model.id)
         elif model.id in in_marts and model.id not in unique:
-            yield Flag(Rule.UNTESTED, model.id, "is a mart, and no test says what makes a row unique")
+            yield Flag(Rule.UNTESTED, model.id, "is a mart, and no test says what makes a row unique",
+                       cause=model.id)
 
 
 def fan_outs(manifest: Manifest, traced: dict[str, TracedModel]) -> Iterator[Flag]:
@@ -130,7 +133,9 @@ def fan_outs(manifest: Manifest, traced: dict[str, TracedModel]) -> Iterator[Fla
             on = " and ".join(join.columns)
             reason = f"nothing shows that {joined} has one row for each {on}" if on \
                 else f"the join to {joined} is not on plain columns"
-            yield Flag(Rule.FAN_OUT, id, f"may multiply rows: {reason}", line=join.line)
+            # Two inner queries can share a name, so those are only grouped within their model.
+            cause = f"{join.node or f'{id}.{join.joined}'} on {' and '.join(sorted(join.columns))}"
+            yield Flag(Rule.FAN_OUT, id, f"may multiply rows: {reason}", line=join.line, cause=cause)
 
 
 def find_flags(manifest: Manifest, traced: dict[str, TracedModel], mart_patterns: tuple[str, ...] = ()) -> list[Flag]:
