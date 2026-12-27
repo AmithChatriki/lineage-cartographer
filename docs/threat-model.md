@@ -20,7 +20,7 @@ The main threat is a wrong answer that looks complete: someone drops a column be
 |---|---|---|
 | TB1 | A dbt project to the tool | A manifest file, read as data. The tool does not run dbt, the project's macros or its SQL. |
 | TB2 | The tool to the Anthropic API | One model's compiled SQL and its edges, only when the explain command is run. |
-| TB3 | Claude's answer to the reader | Text with line citations, checked before it is saved as a recording. |
+| TB3 | Claude's answer to the reader | Statements with line numbers. Each is checked before it is shown. |
 | TB4 | A visitor's file to the demo page | A manifest opened in the tab. It never leaves it. |
 | TB5 | Package sources to the build | sqlglot, dbt, Pyodide and Tuva, each pinned to a version or commit. |
 
@@ -31,8 +31,8 @@ The main threat is a wrong answer that looks complete: someone drops a column be
 | T1 | A missing edge is reported as a complete answer | Each column carries a status and a reason. A column marked resolved with an edge missing is a silent miss, with its own pass mark | SQL shapes nobody labeled |
 | T2 | The parser accepts SQL it does not understand. sqlglot passes `columns('a\|b')` through with no error and no columns traced | A list of constructs that always mark the column unresolved, with a test for each | A new dialect feature, until the list learns it |
 | T3 | A personal data column has an unhelpful name | Project tags override names, and the output says detection is by tag and name | Untagged, oddly named columns |
-| T4 | A comment or description in the SQL gives Claude instructions | Claude has no tools and cannot change the graph. Its text is shown as plain text, and a claim that names an upstream column the graph lacks is rejected | A misleading but harmless sentence |
-| T5 | Claude states something the cited lines do not support | Checked for every recorded explanation, by rule and by a separate judging call whose agreement with a second Claude reader is measured | Errors within the published rate, and errors that both readers would miss |
+| T4 | A comment or description in the SQL gives Claude instructions | Claude has no tools and cannot change the graph. Its text is shown as plain text, and a statement that names an upstream column the graph lacks is left out | A misleading but harmless sentence |
+| T5 | Claude states something the cited lines do not support | Every statement is checked by rule and by a separate judging call, and left out if it fails. A second Claude reader measures what is still shown | Errors within the published rate, and errors that both readers would miss |
 | T6 | The demo leaks a visitor's manifest | The page's content policy allows requests only to its own site, and the parser files are served from there too | A visitor's own browser extensions |
 | T7 | A crafted manifest runs script in the page | Names and SQL are inserted as text, never as HTML. File size is capped | None known |
 | T8 | A very large or hostile SQL file hangs the parser | A time limit per model. One that exceeds it is marked unresolved with that reason | Slow, not wrong |

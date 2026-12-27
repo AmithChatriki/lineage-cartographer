@@ -4,7 +4,7 @@ import json
 from types import SimpleNamespace as Given
 
 import pytest
-from explanations import ITEMS, Projects, agreement, judge_against_reader, read_jsonl, ready, report, run, sample
+from explanations import ITEMS, RESULTS, Projects, agreement, judge_against_reader, read_jsonl, ready, report, run, sample
 
 from cartographer.budget import Budget
 
@@ -94,3 +94,11 @@ def test_the_held_out_items_wait_for_a_good_development_run(supported, caught, e
     claims = [{"lines": lines, "problems": [], "supported": number < supported} for number in range(10)]
     broken = [{"problems": [], "supported": number >= caught} for number in range(30)]
     assert ready({"explanations": [{"id": "E11", "claims": claims}], "broken": broken}) is enough
+
+
+def test_the_published_held_out_scores_follow_from_the_saved_answers():
+    results = json.loads((RESULTS / "explanations_held-out.json").read_text())
+    said = agreement(results) + report("held-out", results)
+    history = (RESULTS / "history.md").read_text()
+    for score in ("59 of 60", "83 of 90", "218 of 243", "136 of 156", "29 of 30"):
+        assert score in said and score in history

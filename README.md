@@ -6,9 +6,11 @@ It gets 120 of 120 held-out lineage questions right on a public healthcare dbt p
 
 It did worse on SQL it had never met: 32 of 40 on a second project, where it said so for 6 of the 8 it got wrong. With those gaps fixed it gets 40 of 40 on fresh columns of that same project.
 
-The Tuva answers it is scored against were drafted by Claude, which also wrote the tracer. A separate Claude agent, given only the SQL and the rules, labeled 50 items again and agreed on all 50. No person has checked them. The [results history](eval/results/history.md) says what has been measured and what that is worth.
+The Tuva answers it is scored against were drafted by Claude, which also wrote the tracer. A separate Claude agent, given only the SQL and the rules, labeled 50 items again and agreed on all 50. No person has checked them, or the explanations. The [results history](eval/results/history.md) says what has been measured and what that is worth.
 
-Three risk rules run on top of it: personal data in a mart, a model without tests, and a join that may multiply rows. On 30 held-out planted issues they caught all 30, with one false alarm on 30 look-alikes. On the healthcare project as published, 49 of 50 flags drawn at random say something true. Explanations by Claude can be asked for, but have not been scored yet. The demo is still to come.
+Three risk rules run on top of it: personal data in a mart, a model without tests, and a join that may multiply rows. On 30 held-out planted issues they caught all 30, with one false alarm on 30 look-alikes. On the healthcare project as published, 49 of 50 flags drawn at random say something true. The demo is still to come.
+
+Claude Haiku can put a column or a model into words, citing its SQL lines, and only what passes two checks is shown. On held-out items, a separate Claude agent agreed with 59 of 60 of the statements shown (98%). To get there, the checks leave out 10% of what Haiku writes, and 21 of 60 explanations lose a statement. What is left still holds 87% of the facts that a useful explanation must have.
 
 - [Decision record](docs/decision-record.md): how columns are traced, and what was rejected
 - [Threat model](docs/threat-model.md): mostly about wrong answers that look complete
@@ -62,7 +64,21 @@ ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.co
 cartographer explain target/manifest.json orders amount
 ```
 
-This is the only command that sends anything: the SQL of that one model and its links go to the Anthropic API. Each sentence cites the lines it rests on, and is marked if it uses a name that is not in them. The cost of every call is logged in `.cartographer-spend.jsonl` in the current folder, and a call that could take the total over $1 is not made.
+This is what the held-out run says about one column of the second project:
+
+```
+nba_results_log.losing_team, explained by claude-haiku-5-5
+
+- The `losing_team` column takes its value from the `home_team` or `visiting_team` column of `nba_elo_rollforward`, aliased `rl`.  (lines 20, 21, 28)
+
+- `losing_team` is the `visiting_team` when `winning_team` equals `home_team`, and otherwise the `home_team`.  (lines 20, 21, 28)
+
+- Rows come from `nba_elo_rollforward`, and each left join to other tables keeps every one of those rows.  (lines 28, 30, 31, 32, 33)
+
+Cost: $0.0013
+```
+
+This is the only command that sends anything: the SQL of that one model and its links go to the Anthropic API. Each statement is checked by rule, for names that are not in its lines, and by a second call that sees only the statement and its lines. One that fails is left out, and the output says how many were. An explanation costs about $0.0016 and takes up to 15 seconds. The cost of every call is logged in `.cartographer-spend.jsonl` in the current folder, and a call that could take the total over $1 is not made.
 
 ## Run the checks
 
