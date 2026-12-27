@@ -37,7 +37,7 @@ The main threat is a wrong answer that looks complete: someone drops a column be
 | T7 | A crafted manifest runs script in the page | Names and SQL are inserted as text, never as HTML. File size is capped | None known |
 | T8 | A very large or hostile SQL file hangs the parser | A time limit per model. One that exceeds it is marked unresolved with that reason | Slow, not wrong |
 | T9 | The API key is committed or overspent | The key sits in a git-ignored `.env`. The explain command estimates cost first and stops at $1. No key in GitHub Actions | A key copied by hand elsewhere |
-| T10 | Labels drift toward what the tool outputs | Labels are committed before the parser exists, later corrections are listed with a reason, and held-out results are not used for tuning | Blind spots shared by whoever labels |
+| T10 | Labels drift toward what the tool outputs | Labels are committed before the parser exists, later corrections are listed with a reason, and held-out results are not used for tuning | Blind spots shared by the two label readers, which are both Claude |
 
 ## What it can and cannot do
 

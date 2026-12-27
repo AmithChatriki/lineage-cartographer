@@ -1,4 +1,4 @@
-"""Draws the output columns and models that get labeled by hand.
+"""Draws the output columns and models that get labeled.
 
 The segment of a column is a guess from the shape of its SQL, made with
 sqlglot's own lineage function, so that each segment can be filled. The guess
@@ -25,7 +25,7 @@ SEED = 7
 DEV, HELD_OUT = 10, 15
 # In the order of docs/evaluation.md: a column that fits several goes to the last.
 SEGMENTS = ("rename", "expression", "case", "aggregate", "window", "union", "star")
-# Labeled independently by a second person, spread over the segments.
+# Labeled again by a second reader, spread over the segments.
 SECOND_LABELER = {
     "rename": 6, "expression": 6, "case": 7, "aggregate": 6,
     "window": 7, "union": 6, "star": 7, "row": 5,
