@@ -1,0 +1,22 @@
+[project]
+name = "lineage-cartographer"
+version = "0.1.0"
+description = "Traces every column of a dbt project to its source from compiled SQL, and says what it could not trace."
+requires-python = ">=3.12"
+dependencies = [
+    # Pinned: the walk in query.py depends on how sqlglot shapes its syntax tree.
+    "sqlglot==30.41.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "pyflakes>=3.2"]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
