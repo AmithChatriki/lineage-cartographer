@@ -1,0 +1,60 @@
+name: Demo page
+
+# Builds the demo from main and puts it on GitHub Pages, once the browser's
+# Python has been shown to agree with the page.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "demo/**"
+      - "src/**"
+      - "projects/**"
+      - "eval/results/explanations_held-out.json"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Install
+        run: |
+          pip install -e .
+          npm ci --ignore-scripts --prefix demo
+
+      - name: Build
+        run: python demo/build.py
+
+      - name: Test
+        run: node --disallow-code-generation-from-strings --test 'demo/*.test.js'
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: demo/dist
+
+      - id: deployment
+        uses: actions/deploy-pages@v5
