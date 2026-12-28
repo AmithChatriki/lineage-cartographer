@@ -1,0 +1,13 @@
+What this page is made of, and whose it is.
+
+Lineage Cartographer     MIT License
+                         https://github.com/AmithChatriki/lineage-cartographer
+sqlglot                  MIT License, inside python/cartographer.zip
+                         https://github.com/tobymao/sqlglot
+Pyodide                  Mozilla Public License 2.0, unchanged
+                         https://github.com/pyodide/pyodide
+Tuva Core                Apache License 2.0, see projects/tuva-license.txt
+                         https://github.com/tuva-health/tuva
+nba-monte-carlo          MIT License, see projects/nba-license.txt
+                         https://github.com/matsonj/nba-monte-carlo
+Barlow, IBM Plex Mono    SIL Open Font License, see the files in fonts/

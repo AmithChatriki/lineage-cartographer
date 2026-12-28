@@ -21,7 +21,9 @@ Claude Haiku can put a column or a model into words, citing its SQL lines, and o
 
 ## See it
 
-The demo page draws three real routes as a train map, each stop with a plain name, a sentence and the SQL that matters. It answers questions such as "Where does a patient's birth date come from?", so it needs no knowledge of the projects. Below them the tool runs live in the browser, on either project or on a manifest of your own, which stays in the tab.
+**[Open the demo](https://amithchatriki.github.io/lineage-cartographer/)** in your browser. It draws three real routes as a train map, each stop with a plain name, a sentence and the SQL that matters. It answers questions such as "Where does a patient's birth date come from?", so it needs no knowledge of the projects. Below them the tool runs live in the browser, on either project or on a manifest of your own, which stays in the tab. A workflow rebuilds it whenever something it shows changes on main.
+
+To build it yourself:
 
 ```
 pip install -e .

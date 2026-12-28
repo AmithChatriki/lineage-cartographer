@@ -7,6 +7,7 @@ import json
 import shutil
 import tomllib
 import zipfile
+from importlib import metadata
 from pathlib import Path
 
 import sqlglot
@@ -18,7 +19,8 @@ from cartographer.project import TracedModel, trace_project
 HERE = Path(__file__).parent
 REPO = HERE.parent
 DIST = HERE / "dist"
-PAGE = ("index.html", "style.css", "page.js", "element.js", "map.js", "draw.js", "stop.js", "own.js", "engine.js")
+PAGE = ("index.html", "style.css", "page.js", "element.js", "map.js", "draw.js", "stop.js", "own.js", "engine.js",
+        "licenses.txt")
 FONTS = {
     "barlow": ("barlow-latin-500-normal", "barlow-latin-600-normal"),
     "barlow-condensed": ("barlow-condensed-latin-600-normal", "barlow-condensed-latin-700-normal"),
@@ -73,6 +75,10 @@ def zipped(target: Path, folder: Path, name: str) -> None:
             archive.write(file, f"{name}/{file.relative_to(folder)}")
 
 
+def license_of(package: str) -> str:
+    return next(file.read_text() for file in metadata.files(package) if file.name == "LICENSE")
+
+
 def build() -> None:
     shutil.rmtree(DIST, ignore_errors=True)
     (DIST / "fonts").mkdir(parents=True)
@@ -91,11 +97,13 @@ def build() -> None:
     zipped(code, REPO / "src/cartographer", "cartographer")
     zipped(code, Path(sqlglot.__file__).parent, "sqlglot")
     with zipfile.ZipFile(code, "a", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("sqlglot/LICENSE", license_of("sqlglot"))
         for name in ("routes.py", "live.py"):
             archive.write(HERE / name, name)
     for name in ("tuva", "nba"):
         # Without .gz, so that no server unpacks it on the way.
         shutil.copy(REPO / f"projects/{name}/manifest.json.gz", DIST / "projects" / f"{name}.manifest")
+        shutil.copy(REPO / f"projects/{name}/LICENSE", DIST / "projects" / f"{name}-license.txt")
     (DIST / "stories.json").write_text(json.dumps(stories(), separators=(",", ":")))
 
 
