@@ -101,6 +101,7 @@ This is the only command that sends anything: the SQL of that one model and its 
 pip install -e ".[dev]"
 python -m pytest
 node --test 'demo/*.test.js'   # after building the demo
+node --test demo/browser.check.js   # the same, with Chrome installed
 ```
 
 The code is under the [MIT License](LICENSE). Tuva Core's SQL, inside `projects/tuva`, stays under [Apache 2.0](projects/tuva/LICENSE), and nba-monte-carlo's, inside `projects/nba`, under its own [MIT License](projects/nba/LICENSE). The built demo also carries Pyodide (MPL 2.0) and the Barlow and IBM Plex Mono fonts (SIL Open Font License).

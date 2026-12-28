@@ -52,6 +52,9 @@ jobs:
       - name: Test
         run: node --disallow-code-generation-from-strings --test 'demo/*.test.js'
 
+      - name: Press every button in Chrome
+        run: node --test demo/browser.check.js
+
       - uses: actions/upload-pages-artifact@v5
         with:
           path: demo/dist
