@@ -33,9 +33,9 @@ The main threat is a wrong answer that looks complete: someone drops a column be
 | T3 | A personal data column has an unhelpful name | Project tags override names, and the output says detection is by tag and name | Untagged, oddly named columns |
 | T4 | A comment or description in the SQL gives Claude instructions | Claude has no tools and cannot change the graph. Its text is shown as plain text, and a statement that names an upstream column the graph lacks is left out | A misleading but harmless sentence |
 | T5 | Claude states something the cited lines do not support | Every statement is checked by rule and by a separate judging call, and left out if it fails. A second Claude reader measures what is still shown | Errors within the published rate, and errors that both readers would miss |
-| T6 | The demo leaks a visitor's manifest | The page's content policy allows requests only to its own site, and the parser files are served from there too | A visitor's own browser extensions |
+| T6 | The demo leaks a visitor's manifest | The page's content policy allows requests only to its own site, and the parser files are served from there too. The worker that runs the parser is started in a way that keeps that policy | A visitor's own browser extensions |
 | T7 | A crafted manifest runs script in the page | Names and SQL are inserted as text, never as HTML. File size is capped | None known |
-| T8 | A very large or hostile SQL file hangs the parser | A time limit per model. One that exceeds it is marked unresolved with that reason | Slow, not wrong |
+| T8 | A very large or hostile SQL file hangs the parser | There is no time limit yet. In the demo the parser runs beside the page, so the page stays usable | A run that has to be stopped by hand |
 | T9 | The API key is committed or overspent | The key sits in a git-ignored `.env`. The explain command estimates cost first and stops at $1. No key in GitHub Actions | A key copied by hand elsewhere |
 | T10 | Labels drift toward what the tool outputs | Labels are committed before the parser exists, later corrections are listed with a reason, and held-out results are not used for tuning | Blind spots shared by the two label readers, which are both Claude |
 

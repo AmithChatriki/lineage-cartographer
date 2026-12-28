@@ -30,5 +30,5 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-# The scoring of explanations is a script, and is tested like the rest.
-pythonpath = ["eval"]
+# The scoring of explanations and what the demo shows are scripts, and are tested like the rest.
+pythonpath = ["eval", "demo"]
