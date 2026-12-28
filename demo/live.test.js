@@ -21,6 +21,7 @@ test("the browser finds the same routes that the page shows ready-made", async (
   for (const { project, route } of stories) {
     open(await read(`projects/${project}.manifest`), "manifest.json.gz");
     route.stops.forEach(stop => delete stop.plain);
+    route.elsewhere = route.elsewhere.map(([name, why]) => [name, why]);
     assert.deepEqual(JSON.parse(live.route(route.asked, route.column, route.direction)), route);
   }
 });

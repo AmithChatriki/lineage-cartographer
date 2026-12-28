@@ -6,10 +6,11 @@ const STRENGTH = { row: 0, condition: 1, value: 2 };
 export function readingOrder(route) {
   const { before, after } = neighbours(route);
   const steps = longest(before);
+  const unread = startsUnread(route, before);
   const order = [];
   const visit = id => {
     if (order.includes(id)) return;
-    [...before.get(id)].sort((a, b) => steps.get(b) - steps.get(a)).forEach(visit);
+    [...before.get(id)].sort((a, b) => steps.get(b) - steps.get(a) || unread(a) - unread(b)).forEach(visit);
     order.push(id);
   };
   if (route.direction === "back") visit(route.asked);
@@ -53,6 +54,13 @@ export function place(route) {
   return { columns, lanes, length, height };
 }
 
+/** Tells whether everything before a stop starts at tables that the tracer could not read. */
+function startsUnread(route, before) {
+  const gaps = new Set(route.stops.filter(stop => stop.gaps?.length).map(stop => stop.id));
+  const check = id => before.get(id).size ? [...before.get(id)].every(check) : gaps.has(id);
+  return check;
+}
+
 function neighbours(route) {
   const before = new Map(route.stops.map(stop => [stop.id, new Set()]));
   const after = new Map(route.stops.map(stop => [stop.id, new Set()]));
@@ -79,6 +87,7 @@ function longest(links) {
 
 /** Splits the route into lines, the longest first, each stop on one line only. */
 function linesOf(route, before, after, columns) {
+  const unread = startsUnread(route, before);
   const kinds = new Map(route.legs.map(leg => [`${leg.from}>${leg.to}`, STRENGTH[leg.kind]]));
   const free = new Set(before.keys());
   const lines = [];
@@ -94,7 +103,7 @@ function linesOf(route, before, after, columns) {
       return best.get(id);
     };
     const line = [...free].map(through)
-      .sort((a, b) => b.length - a.length || columns.get(a[0]) - columns.get(b[0]))[0];
+      .sort((a, b) => b.length - a.length || unread(a[0]) - unread(b[0]) || columns.get(a[0]) - columns.get(b[0]))[0];
     line.forEach(id => free.delete(id));
     lines.push(line);
   }

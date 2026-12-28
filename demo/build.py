@@ -45,6 +45,7 @@ def stories() -> dict:
         found = route(id, story["column"], story["direction"], manifest, models)
         for stop in found["stops"]:
             stop["plain"] = words[story["project"]][stop["name"]]
+        found["elsewhere"] = [[name, why, words["unsure"][name]] for name, why in found["elsewhere"]]
         told.append({**story, "route": found, "recorded": recorded(story)})
     return {"stories": told}
 

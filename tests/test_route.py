@@ -4,12 +4,13 @@ from pathlib import Path
 
 import pytest
 from conftest import manifest, model, table
-from routes import route
+from routes import route, tables
 
 from cartographer.edges import Kind
 from cartographer.manifest import load, read
 from cartographer.project import trace_project
 from cartographer.route import route_back, route_on
+from cartographer.walk import impact
 
 DEMO = Path(__file__).parents[1] / "demo"
 
@@ -70,3 +71,18 @@ def test_the_demo_says_how_many_tables_the_ratings_reach():
     found = route_on("source.sports_sims.nba.nba_team_ratings", "elo_rating", project, trace_project(project))
     assert len(found.stops) - 1 == 11
     assert story["answer"].startswith("Eleven ")
+
+
+def test_the_demo_offers_exactly_the_columns_that_have_an_answer():
+    project = load(DEMO.parent / "projects/nba/manifest.json.gz")
+    traced = trace_project(project)
+    offered = {choice["id"]: choice for choice in tables(project, traced)}
+    # The file declares no columns: this one is known only from a table two steps on.
+    assert "elo_rating" in offered["source.sports_sims.nba.nba_team_ratings"]["on"]
+    assert sum(len(choice["on"]) for choice in offered.values()) > 100
+    for id, choice in offered.items():
+        listed = [*(traced[id].columns if id in traced else project.nodes[id].declared_columns), *choice["on"]]
+        for column in listed:
+            assert (column in choice["on"]) == bool(impact(id, column, project, traced).steps), (id, column)
+            if id in traced:
+                assert (column in choice["back"]) == (len(route_back(id, column, traced).stops) > 1), (id, column)

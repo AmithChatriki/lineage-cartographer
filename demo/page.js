@@ -1,11 +1,12 @@
 import { drawMap } from "./draw.js";
 import { element } from "./element.js";
+import { readingOrder } from "./map.js";
 import { code, showStop } from "./stop.js";
 import { setUpOwn } from "./own.js";
 
 const byId = id => document.getElementById(id);
 
-/** Shows a route: the map, its key and the stop that was asked about. */
+/** Shows a route: the map, its key and the first stop. */
 export function showRoute({ map, key, stop }, route) {
   const go = id => {
     mark(id);
@@ -19,7 +20,7 @@ export function showRoute({ map, key, stop }, route) {
   const kinds = new Set(route.legs.map(leg => leg.kind));
   if (route.stops.some(stop => stop.gaps.length && !route.legs.some(leg => leg.to === stop.id))) kinds.add("unread");
   for (const item of key.children) item.hidden = !kinds.has(item.dataset.kind);
-  go(route.asked);
+  go(readingOrder(route)[0]);
 }
 
 function setUpStories(stories) {
@@ -30,9 +31,10 @@ function setUpStories(stories) {
     buttons.forEach((button, i) => button.setAttribute("aria-pressed", String(i === chosen)));
     byId("scene").textContent = story.scene;
     byId("answer").textContent = story.answer;
-    const parted = story.route.elsewhere.length;
-    byId("elsewhere").textContent = parted
-      ? `The map may be missing ${parted} table${parted > 1 ? "s" : ""}. The tool can't read enough of their code to be sure, so it lists them instead of guessing: ${story.route.elsewhere.map(([name]) => name).join(", ")}.`
+    byId("asked").textContent = story.asked;
+    const parted = story.route.elsewhere;
+    byId("elsewhere").textContent = parted.length
+      ? `${parted.length} more tables might change too. The tool can't read enough of their code to be sure, so it names them instead of guessing: ${parted.map(([, , plain]) => plain).join(", ")}.`
       : "";
     showRoute(parts, story.route);
   };

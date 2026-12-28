@@ -11,12 +11,46 @@ FILES = {"seed": "file", "source": "source", "snapshot": "snapshot"}
 
 
 def tables(manifest: Manifest, traced: dict[str, TracedModel]) -> list[dict]:
-    """Every table with its columns, for the visitor to choose from."""
+    """Every table with the columns that have an answer: those with something before them, and those with something after.
+
+    A column that has neither would only give the visitor an empty map.
+    """
+    used = used_columns(manifest, traced)
     found = []
     for id, node in manifest.nodes.items():
-        columns = traced[id].columns if id in traced else node.declared_columns
-        found.append({"id": id, "name": node.name, "columns": list(columns)})
+        model = traced.get(id)
+        columns = {name.lower(): name for name in (model.columns if model else node.declared_columns)}
+        # A table that declares nothing is known only by the columns that others read from it.
+        for name in used.get(id, {}).values():
+            columns.setdefault(name.lower(), name)
+        found.append({
+            "id": id,
+            "name": node.name,
+            "all": len(columns),
+            "back": [name for name in columns.values() if model and model.column(name).edges],
+            "on": [name for key, name in columns.items() if key in used.get(id, {})],
+        })
     return sorted(found, key=lambda table: (table["name"], table["id"]))
+
+
+def used_columns(manifest: Manifest, traced: dict[str, TracedModel]) -> dict[str, dict[str, str]]:
+    """The columns that any other table uses, by table and by name in lower case."""
+    used: dict[str, dict[str, str]] = defaultdict(dict)
+    for model in traced.values():
+        for trace in [*model.columns.values(), model.rows]:
+            for edge in trace.edges:
+                used[edge.upstream].setdefault(edge.column.lower(), edge.column)
+    # A star over a table that declares nothing carries columns on without listing them. What is read from
+    # a table can come from the one before it, so the last tables go first.
+    for model in reversed(manifest.models()):
+        if traced[model.id].incomplete:
+            for parent in filter(manifest.nodes.get, model.depends_on):
+                known = traced[parent].columns if parent in traced else manifest.nodes[parent].declared_columns
+                for name in [*known, *used[model.id].values()]:
+                    if any((edge.upstream, edge.column.lower()) == (parent, name.lower())
+                           for edge in traced[model.id].column(name).edges):
+                        used[parent].setdefault(name.lower(), name)
+    return used
 
 
 def route(id: str, column: str, direction: str, manifest: Manifest, traced: dict[str, TracedModel]) -> dict:

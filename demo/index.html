@@ -12,14 +12,14 @@
 </head>
 <body>
 <header>
-  <p class="brand">Lineage Cartographer</p>
   <a href="https://github.com/AmithChatriki/lineage-cartographer">Code and test results on GitHub</a>
 </header>
 
 <main>
   <section class="opening">
-    <h1>Where did this data come from?</h1>
-    <p>A figure in a report has usually been copied, cleaned and combined many times on the way there. This tool reads the code of every one of those steps and draws the route the data took. It also works the other way: pick a piece of data, and see what else moves if you change it.</p>
+    <h1>Lineage Cartographer</h1>
+    <p class="answer">It draws a map of where a piece of data comes from, and of what else changes if you edit it.</p>
+    <p>A figure in a report has usually been copied, cleaned and combined many times on the way there. Those steps are written as code, often in hundreds of files. This tool reads all of them and draws the route, so nobody has to search by hand.</p>
   </section>
 
   <section aria-label="Three example questions">
@@ -29,7 +29,7 @@
       <p id="scene"></p>
       <p id="answer" class="answer" aria-live="polite"></p>
     </div>
-    <p class="how">Each stop is a table of data, and each line is the code that takes data from one table to the next. Tap a stop to see what happens there.</p>
+    <p class="how">Each stop is a table of data, and each line is the code that takes data from one table to the next. <span id="asked"></span></p>
     <div id="map" class="mapbox"></div>
     <ul id="key" class="key">
       <li data-kind="value"><span class="sample value"></span>The data itself travels here</li>
@@ -44,7 +44,7 @@
 
   <section class="claude">
     <h2>Claude explains a step, and the tool checks it</h2>
-    <p class="intro">Drawing the map uses no AI. If you want a step in words, the tool can ask Claude, and then checks every sentence against the code. This is what came back for the last stop of the basketball question. One sentence was wrong, and the check caught it.</p>
+    <p class="intro">Drawing the map uses no AI. If you want a step in words, the tool can ask Claude, and then checks every sentence against the code. This is what came back for "Every match-up", the last stop of the question about winning at home. One sentence was wrong, and the check caught it.</p>
     <div class="checked">
       <div>
         <h3>Passed the check</h3>
@@ -70,14 +70,14 @@
       <dt>Sentences by Claude that passed the check</dt>
       <dd><span class="dots" data-right="59" data-wrong="1"></span><p>59 of 60 were right. To get there, the check leaves out 1 sentence in 10, and 21 of 60 explanations lose at least one.</p></dd>
     </dl>
-    <p class="note">The answers were written by Claude and compared with those of a separate AI agent. No person has checked them.</p>
+    <p class="note">Claude also wrote the correct answers for these tests. A separate AI agent answered 50 of the questions on its own and agreed on all 50. No person has checked them.</p>
   </section>
 </main>
 
 <section class="own">
   <div class="inside">
     <h2>Run it yourself</h2>
-    <p class="intro">Here the tool runs live, inside your browser. It works on projects made with dbt, a common way to write data steps in SQL. If you have one, run <code>dbt compile</code> and choose the file <code>target/manifest.json</code>. The file stays in this tab and is not sent anywhere.</p>
+    <p class="intro">Here the tool runs live, inside your browser. Open one of the two examples, or a project of your own made with dbt, a common way to write data steps in SQL. For your own, run <code>dbt compile</code> and choose the file <code>target/manifest.json</code>. It stays in this tab and is not sent anywhere.</p>
     <p class="start">
       <button type="button" data-example="tuva">Healthcare example</button>
       <button type="button" data-example="nba">Basketball example</button>
@@ -86,13 +86,15 @@
     <p id="status" role="status"></p>
     <div id="results" hidden>
       <div class="ask">
-        <label>Table<input id="table" list="tables" autocomplete="off" spellcheck="false"></label>
-        <datalist id="tables"></datalist>
+        <fieldset>
+          <legend>What do you want to know?</legend>
+          <button type="button" id="back">Where a column comes from</button>
+          <button type="button" id="on">What a column changes</button>
+        </fieldset>
+        <label>Table<select id="table"></select></label>
         <label>Column<select id="column"></select></label>
-        <button type="button" id="back">Where it comes from</button>
-        <button type="button" id="on">What it changes</button>
       </div>
-      <p id="column-help" class="note"></p>
+      <p id="listed" class="note"></p>
       <p id="finding" class="answer" aria-live="polite"></p>
       <div id="own-map" class="mapbox"></div>
       <ul id="own-key" class="key">

@@ -4,9 +4,9 @@ import { bend, place, readingOrder } from "./map.js";
 const NARROW = 860;
 const SVG = "http://www.w3.org/2000/svg";
 
-/** Draws the route in `box` and keeps it drawn when the width changes. Returns a function that marks a stop. */
+/** Draws the route in `box` and keeps it drawn when the width changes. Returns a function that marks a stop as the one being read. */
 export function drawMap(box, route, pick) {
-  let marked = route.asked, width = 0;
+  let marked, width = 0;
   const redraw = () => {
     if (box.clientWidth === width) return;
     width = box.clientWidth;

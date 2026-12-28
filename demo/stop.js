@@ -22,9 +22,9 @@ export function showStop(box, route, id, go) {
   const at = order.indexOf(id);
   const stop = route.stops.find(stop => stop.id === id);
   const columns = stop.columns.map(([name]) => name).filter(Boolean);
-  const move = (step, words) => element("button", {
-    type: "button", class: "move", disabled: !order[at + step], onclick: () => go(order[at + step]),
-  }, words);
+  const move = (to, words, main) => order[to] && order.length > 1
+    && element("button", { type: "button", class: main ? "move main" : "move", onclick: () => go(order[to]) }, words);
+  const last = at === order.length - 1;
   box.classList.toggle("alone", !stop.sql);
   box.replaceChildren(
     element("div", { class: "about" },
@@ -35,7 +35,8 @@ export function showStop(box, route, id, go) {
         ...(columns.length ? pair(columns.length > 1 ? "Columns" : "Column", breakable(listed(columns))) : []),
         ...(stop.gaps.length && stop.what !== "python" ? pair("Not certain here", [`It reads ${stop.gaps.join(" and ")}.`]) : [])),
       !stop.sql && element("p", { class: "nocode" }, NO_CODE[stop.what] ?? "There is no SQL for this table in the file."),
-      element("p", { class: "moves" }, move(-1, "Previous stop"), move(1, "Next stop"),
+      element("p", { class: "moves" }, move(at - 1, "Previous stop"),
+        last ? move(0, "Back to the start", true) : move(at + 1, "Next stop", true),
         element("span", {}, `Stop ${at + 1} of ${order.length}`))),
     ...(stop.sql ? [code(stop.sql, stop.lines)] : []));
 }
@@ -53,15 +54,17 @@ export function code(sql, lines) {
   const kinds = new Map();
   for (const kind of ["cited", "row", "condition", "value"]) (lines[kind] ?? []).forEach(line => kinds.set(line, kind));
   const all = sql.split("\n");
-  const near = line => all.length <= FULL_BELOW || [...kinds.keys()].some(lit => Math.abs(lit - line) <= AROUND)
+  const close = line => all.length <= FULL_BELOW || [...kinds.keys()].some(lit => Math.abs(lit - line) <= AROUND)
     || (!kinds.size && line <= FULL_BELOW);
+  // A single line left between two shown stretches takes no more room than the words saying it is hidden.
+  const near = line => close(line) || (line === 1 || close(line - 1)) && (line === all.length || close(line + 1));
   const box = element("div", { class: "code" });
   const used = [...new Set(kinds.values())];
   const render = whole => {
     const rows = [];
     let folded = 0;
     const fold = () => {
-      if (folded) rows.push(element("li", { class: "fold" }, `${folded} line${folded > 1 ? "s" : ""} not shown`));
+      if (folded) rows.push(element("li", { class: "fold" }, `${folded} lines not shown`));
       folded = 0;
     };
     all.forEach((text, i) => {
@@ -75,7 +78,7 @@ export function code(sql, lines) {
     box.replaceChildren(
       element("p", { class: "caption" }, ...(used.length
         ? used.sort().map(kind => element("span", { class: `lit ${kind}` }, USED[kind]))
-        : ["The code of this step"])),
+        : ["The code that makes this table"])),
       element("ol", {}, ...rows),
       hidden && element("button", { type: "button", class: "more", onclick: () => render(!whole) },
         whole ? "Show only the lines that matter" : `Show all ${all.length} lines`));
